@@ -51,6 +51,10 @@ final class PageController
 
     public function login(): void
     {
+        if (Auth::check()) {
+            redirect('/rentals');
+        }
+
         view('auth/index', [
             'title' => 'Connexion',
             'tab' => 'login',
@@ -60,6 +64,10 @@ final class PageController
 
     public function register(): void
     {
+        if (Auth::check()) {
+            redirect('/rentals');
+        }
+
         view('auth/index', [
             'title' => 'Inscription',
             'tab' => 'register',
