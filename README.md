@@ -57,7 +57,6 @@ Trois maisons représentent trois serveurs. La fête passe de l'une à l'autre t
 ### 🔍 Jusqu'où va le projet
 
 - Pas d'interface d'administration : le stock se modifie dans phpMyAdmin (colonne `servers.stock`).
-- Deux locations envoyées exactement en même temps pourraient dépasser le stock : il n'y a pas de verrou en base.
 - On ne peut pas encore changer d'adresse e-mail.
 - La résiliation est immédiate et sans remboursement, puisque le paiement est simulé.
 
@@ -91,6 +90,20 @@ New-Item -ItemType Junction -Path C:\wamp64\www\cfai -Target "$PWD\public"
 
 > 📬 Sans clé Mailjet, aucun e-mail ne part : son contenu, code compris, est écrit dans `C:\wamp64\logs\php_error.log`. C'est pratique pour tester en local.
 
+### 🧪 Tests et lint
+
+Aucune dépendance à installer : les deux scripts utilisent le PHP de WAMP.
+
+```bash
+bin\test.bat
+```
+
+```bash
+bin\lint.bat
+```
+
+Les tests recréent une base dédiée, `game_hosting_test`, avant chaque test et lancent le serveur PHP intégré sur `127.0.0.1:8765` : ta base `game_hosting` n'est jamais touchée et aucun e-mail ne part.
+
 ### 🌐 Ouvrir le site au réseau local
 
 Par défaut, WampServer refuse les autres postes (erreur 403). Pour ouvrir uniquement `/cfai`, ajoute ce bloc dans la `<VirtualHost>` de `C:\wamp64\bin\apache\apache2.4.65\conf\extra\httpd-vhosts.conf`, puis redémarre Apache :
@@ -107,13 +120,15 @@ phpMyAdmin et le reste de `www` restent accessibles uniquement en local.
 
 1. **Point d'entrée unique** : `.htaccess` envoie toutes les requêtes vers `public/index.php`, qui charge les routes et appelle le bon contrôleur.
 2. **Pages** (`routes/web.php`) rendues en PHP dans `views/`, avec `layout.php` autour.
-3. **API JSON** (`routes/api.php`) : les formulaires sont envoyés en JSON par `app.js`, et l'API répond `{ redirect }`, `{ message }` ou `{ error }`.
+3. **API JSON** (`routes/api.php`) : les formulaires sont envoyés en JSON par `app.js`, et l'API répond `{ redirect }`, `{ message }` ou `{ error }`. Sans JavaScript, les mêmes formulaires partent en POST classique et l'API redirige vers la bonne page.
 4. **Sécurité** :
    - requêtes SQL préparées (PDO) ;
    - affichage échappé avec `e()` ;
    - mots de passe et codes hachés avec `password_hash` ;
    - identifiant de session régénéré à la connexion ;
-   - cookie `HttpOnly` et `SameSite=Lax` ;
+   - cookie `HttpOnly` et `SameSite=Lax`, `Secure` dès que le site est en HTTPS ;
+   - connexion freinée après 5 échecs sur un compte ou 20 depuis une même IP ;
+   - stock vérifié et location créée dans une même transaction, avec verrou sur le serveur ;
    - une location n'est visible que par son propriétaire.
 5. **E-mails** : `src/Mailer.php` appelle l'API HTTP de Mailjet avec curl, sans librairie. Les certificats de Windows sont utilisés, car WAMP n'en fournit pas.
 
@@ -145,10 +160,12 @@ phpMyAdmin et le reste de `www` restent accessibles uniquement en local.
 │   ├── Mailer.php          Envoi des e-mails (Mailjet)
 │   ├── helpers.php         e(), url(), price(), view(), json()…
 │   ├── Controllers/        Pages, compte, profil, serveurs, locations
-│   └── Models/             User, Server, Rental, VerificationCode
+│   └── Models/             User, Server, Rental, VerificationCode, LoginAttempt
 ├── views/                  Templates PHP : pages, partials, e-mails
-├── config/                 config.example.php (config.php est ignoré par git)
+├── config/                 config.example.php (config.php est ignoré par git), config.test.php
 ├── database/schema.sql     Tables et offres de démo
+├── tests/                  Tests lancés par run.php sur la base game_hosting_test
+├── bin/                    test.bat et lint.bat
 └── docs/screenshots/       Captures du README
 ```
 

@@ -48,18 +48,18 @@ Une tâche n'est cochée que si :
 
 Chaque ligne ci-dessous correspond à une limite que **vous avez vous-même identifiée** en §16. Ce sont les gains de robustesse les plus rentables.
 
-| # | Limite documentée (§16) | Action attendue | Priorité | Complexité |
-|---|---|---|---|---|
-| 1.1 | `available >= 1` + `INSERT` hors transaction → survente possible | Encapsuler vérification + insertion dans une **transaction** avec `SELECT ... FOR UPDATE` sur la ligne `servers`, dans `RentalController` / `Rental::create()` | 🔴 | moyen |
-| 1.2 | `+N months` déborde (31 janv. + 1 mois = 3 mars) | Calculer `end_date` avec une règle **fin de mois explicite** (`DateTimeImmutable` + `modify('last day of ...')` selon le jour de départ) et documenter la règle métier | 🔴 | simple |
-| 1.3 | Fuseaux : dates PHP (`Europe/Paris`) vs `CURDATE()` MySQL (fuseau serveur) | Fixer le fuseau côté PDO (`SET time_zone = '+01:00'`) **et** comparer dans un seul référentiel ; tester le changement d'heure. Supprimer `CURDATE()` des colonnes calculées au profit d'une date passée par PHP | 🔴 | moyen |
-| 1.4 | Cookie de session non `Secure` | Rendre l'attribut `secure` **conditionnel** (actif derrière HTTPS, désactivé en local HTTP) et passer à `samesite=Strict` sur les cookies sensibles. Documenter la bascule (le WAMP local reste en HTTP). `session_regenerate_id(true)` déjà en place — à confirmer | 🟠 | simple |
-| 1.5 | Pages `/login` et `/register` accessibles une fois connecté | Rediriger un utilisateur déjà connecté (`if (Auth::check()) redirect('/rentals')`) dans `PageController::login/register` | 🟠 | simple |
-| 1.6 | JS obligatoire : formulaires sans `action`, aucune page ne fonctionne sans JS | **Amélioration progressive** : donner un `action` + `method="post"` réel aux formulaires, avec repli serveur (POST classique → validation → réponse HTML ou 303). Le JS reste une amélioration, pas un prérequis | 🟠 | moyen |
-| 1.7 | Aucune limitation des tentatives de connexion | Ajouter un **rate limiting** par IP + par compte sur `POST /api/auth/login` (compteur en base ou en session), avec délai progressif et message générique | 🔴 | simple |
-| 1.8 | Endpoints GET de l'API non utilisés (`/api/me`, `/api/servers*`, `/api/rentals*`) | Décider : soit les **consommer** en JS (recherche serveur, rafraîchissement), soit les **assumer comme API publique** et les documenter/versionner. Pas de code mort | 🟡 | simple |
-| 1.9 | Paiement fictif, adresse de connexion simulée `*.spawnly.test` | Voir §10 : **simulation de paiement** (aucune passerelle bancaire réelle) + **provisioning simulé** du serveur | 🟡 | — |
-| 1.10 | Pas de tests ni de lint | Voir §6 (PHPUnit + CI + PHPStan/PSR-12) | 🟠 | — |
+| # | Limite documentée (§16) | Action attendue | Priorité | Complexité | Statut |
+|---|---|---|---|---|---|
+| 1.1 | `available >= 1` + `INSERT` hors transaction → survente possible | Encapsuler vérification + insertion dans une **transaction** avec `SELECT ... FOR UPDATE` sur la ligne `servers`, dans `RentalController` / `Rental::create()` | 🔴 | moyen | ✅ J1 |
+| 1.2 | `+N months` déborde (31 janv. + 1 mois = 3 mars) | Calculer `end_date` avec une règle **fin de mois explicite** (`DateTimeImmutable` + `modify('last day of ...')` selon le jour de départ) et documenter la règle métier | 🔴 | simple | ✅ J1 |
+| 1.3 | Fuseaux : dates PHP (`Europe/Paris`) vs `CURDATE()` MySQL (fuseau serveur) | Fixer le fuseau côté PDO (`SET time_zone = '+01:00'`) **et** comparer dans un seul référentiel ; tester le changement d'heure. Supprimer `CURDATE()` des colonnes calculées au profit d'une date passée par PHP | 🔴 | moyen | ✅ J1 |
+| 1.4 | Cookie de session non `Secure` | Rendre l'attribut `secure` **conditionnel** (actif derrière HTTPS, désactivé en local HTTP) et passer à `samesite=Strict` sur les cookies sensibles. Documenter la bascule (le WAMP local reste en HTTP). `session_regenerate_id(true)` déjà en place — à confirmer | 🟠 | simple | ✅ J1 (SameSite reste Lax, voir doc §14) |
+| 1.5 | Pages `/login` et `/register` accessibles une fois connecté | Rediriger un utilisateur déjà connecté (`if (Auth::check()) redirect('/rentals')`) dans `PageController::login/register` | 🟠 | simple | ✅ J1 |
+| 1.6 | JS obligatoire : formulaires sans `action`, aucune page ne fonctionne sans JS | **Amélioration progressive** : donner un `action` + `method="post"` réel aux formulaires, avec repli serveur (POST classique → validation → réponse HTML ou 303). Le JS reste une amélioration, pas un prérequis | 🟠 | moyen | ✅ J1 |
+| 1.7 | Aucune limitation des tentatives de connexion | Ajouter un **rate limiting** par IP + par compte sur `POST /api/auth/login` (compteur en base ou en session), avec délai progressif et message générique | 🔴 | simple | ✅ J1 |
+| 1.8 | Endpoints GET de l'API non utilisés (`/api/me`, `/api/servers*`, `/api/rentals*`) | Décider : soit les **consommer** en JS (recherche serveur, rafraîchissement), soit les **assumer comme API publique** et les documenter/versionner. Pas de code mort | 🟡 | simple | ✅ J1 (API publique ; versionnement en J3) |
+| 1.9 | Paiement fictif, adresse de connexion simulée `*.spawnly.test` | Voir §10 : **simulation de paiement** (aucune passerelle bancaire réelle) + **provisioning simulé** du serveur | 🟡 | — | → J6 |
+| 1.10 | Pas de tests ni de lint | Voir §6 (PHPUnit + CI + PHPStan/PSR-12) | 🟠 | — | ✅ J1 (sans dépendance : `bin\test.bat`, `bin\lint.bat`) |
 
 **Critère d'acceptation :** la section « 16. Limites connues » de la documentation ne contient plus aucune limite 🔴/🟠 non traitée ou explicitement reportée avec justification.
 
@@ -128,7 +128,7 @@ C'est le principal écart restant avec une pratique professionnelle (votre §16 
 
 - [ ] 🟠 **[moyen] — PHPUnit** (**sous accord tuteur**) : premiers tests unitaires sur la logique métier — calcul `total_price`, `end_date` (§1.2), `available` (§1.1), résiliation, hachage des codes.
 - [ ] 🟠 **[moyen] — Tests d'intégration** des parcours : inscription → `/verify` → location → résiliation ; mot de passe oublié ; 2FA.
-- [ ] 🟠 **[simple] — Base de test isolée** (base dédiée ou SQLite en mémoire) avec rollback entre tests.
+- [x] 🟠 **[simple] — Base de test isolée** (base dédiée ou SQLite en mémoire) avec rollback entre tests.
 - [ ] 🟠 **[simple] — Couverture de code** mesurée, seuil réaliste sur le cœur métier (ex. 60 %). Optionnel : CI GitHub Actions (runners hébergés — **rien à installer en local**, pas de Docker) affichant le taux.
 - [ ] 🟡 **[complexe] — Tests de bout en bout** (Playwright **sous accord tuteur**) : parcours de location, bascule de thème, navigation clavier.
 - [ ] 🟡 **[simple] — Fixtures** pour générer utilisateurs/serveurs/locations de test.

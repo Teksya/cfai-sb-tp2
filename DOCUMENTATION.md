@@ -73,11 +73,19 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
 
 5. **E-mails sans clé Mailjet** : si `api_key` est vide, aucun e-mail n'est envoyé ; le contenu (dont les codes de vérification) est écrit dans `C:\wamp64\logs\php_error.log`. C'est le moyen de récupérer les codes en local.
 
-6. **Vérifier la syntaxe PHP** d'un fichier :
+6. **Tests et lint** (sans dépendance, avec le PHP de WAMP) :
 
    ```bash
-   php -l src/Router.php
+   bin\test.bat
    ```
+
+   ```bash
+   bin\lint.bat
+   ```
+
+   Voir [§ 15.1 Tests et lint](#151-tests-et-lint).
+
+7. **Base de dev existante** : les changements de schéma se font sans `DROP` (`ALTER TABLE`, `CREATE TABLE IF NOT EXISTS`) pour ne pas perdre de données. Relancer `schema.sql` est réservé à une base qu'on peut vider.
 
 ---
 
@@ -87,9 +95,13 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
 cfai-tp2-sb-site/
 ├── AGENTS.md / CLAUDE.md        Règles pour les agents IA (CLAUDE.md importe AGENTS.md)
 ├── .gitignore                   config/config.php, .env, .vscode/, .idea/
+├── bin/
+│   ├── lint.php / lint.bat      php -l sur tous les fichiers PHP
+│   └── test.bat                 Lance tests/run.php avec le PHP de WAMP
 ├── config/
 │   ├── config.example.php       Modèle versionné
-│   └── config.php               Vraie config (ignorée par git)
+│   ├── config.php               Vraie config (ignorée par git)
+│   └── config.test.php          Surcharges des tests (base game_hosting_test, pas d'e-mail)
 ├── database/
 │   └── schema.sql               Création des tables + 6 serveurs de démo
 ├── public/                      ← SEUL dossier exposé par Apache
@@ -103,7 +115,7 @@ cfai-tp2-sb-site/
 │   └── api.php                  API JSON sous /api
 ├── src/
 │   ├── bootstrap.php            Constantes, fuseau, autoload, helpers, session
-│   ├── helpers.php              e(), url(), price(), render(), view(), json(), jsonBody(), redirect()
+│   ├── helpers.php              config(), e(), url(), price(), render(), view(), json(), requestBody(), flash(), redirect()…
 │   ├── Router.php               Routeur GET/POST avec paramètres {id}
 │   ├── Database.php             Connexion PDO unique (lazy singleton)
 │   ├── Auth.php                 Session utilisateur
@@ -118,7 +130,12 @@ cfai-tp2-sb-site/
 │       ├── User.php
 │       ├── Server.php
 │       ├── Rental.php
-│       └── VerificationCode.php
+│       ├── VerificationCode.php
+│       └── LoginAttempt.php     Échecs de connexion (anti force brute)
+├── tests/
+│   ├── run.php                  Lanceur : base de test, serveur PHP intégré, résultats
+│   ├── helpers.php              Assertions, création d'utilisateur, client HTTP de test
+│   └── *Test.php                Tests, regroupés par sujet
 └── views/
     ├── layout.php               Gabarit commun (head, thème, header, footer, design system)
     ├── home.php
@@ -165,13 +182,13 @@ sequenceDiagram
 2. **`public/index.php`** : charge `src/bootstrap.php`, crée le `Router`, inclut `routes/web.php` puis `routes/api.php`, puis appelle `dispatch()`.
 3. **`bootstrap.php`** :
    - `ROOT_PATH` = racine du dépôt ;
-   - `BASE_PATH` = sous-dossier d'installation calculé depuis `SCRIPT_NAME` (`/cfai` en local) — le site fonctionne donc dans n'importe quel sous-dossier ;
+   - `BASE_PATH` = sous-dossier d'installation calculé depuis `SCRIPT_NAME` (`/cfai` en local, vide à la racine — le `\` renvoyé par `dirname()` sous Windows est corrigé) — le site fonctionne donc dans n'importe quel sous-dossier ;
    - fuseau `Europe/Paris` ;
    - autoloader PSR-4 simplifié (`App\Models\User` → `src/Models/User.php`) ;
    - inclusion de `helpers.php` ;
-   - démarrage de la session (cookie `httponly`, `samesite=Lax`).
+   - démarrage de la session : mode strict (un identifiant inventé est refusé), cookie `HttpOnly`, `SameSite=Lax`, `Secure` quand la requête arrive en HTTPS.
 4. **Router** : trouve la première route qui correspond à la méthode et au chemin, instancie le contrôleur et appelle l'action avec les paramètres d'URL (chaînes).
-5. **Contrôleur** : lit la session / le corps JSON, appelle les modèles, puis termine par `view()` (HTML), `json()` (API) ou `redirect()`.
+5. **Contrôleur** : lit la session et le corps de la requête (`requestBody()`), appelle les modèles, puis termine par `view()` (HTML), `json()` (API) ou `redirect()`.
 
 Deux familles de contrôleurs :
 
@@ -180,7 +197,7 @@ Deux familles de contrôleurs :
 | Pages | `PageController` | HTML via `view()` | Rendu serveur de toutes les pages, protections par `redirect('/login')` |
 | API | `AuthController`, `ProfileController`, `ServerController`, `RentalController` | JSON via `json()` | Toutes les **écritures** (formulaires) et des lectures |
 
-> Les pages sont rendues **côté serveur** ; les formulaires ne sont **jamais** soumis en POST classique : le JavaScript les envoie en JSON à l'API, qui répond `redirect`, `message` ou `error`.
+> Les pages sont rendues **côté serveur**. Les formulaires visent l'API (`action` + `method="post"`) : avec JavaScript, `app.js` les envoie en JSON et affiche la réponse sans recharger ; sans JavaScript, ils partent en POST classique et l'API répond par une redirection (voir [§ 7.1](#71-conventions)).
 
 ---
 
@@ -204,13 +221,17 @@ $router->post('/api/rentals/{id}/cancel', [RentalController::class, 'cancel']);
 
 | Fonction | Rôle |
 |---|---|
+| `config(): array` | Contenu de `config/config.php`, chargé une seule fois. Avec la variable d'environnement `APP_ENV=test`, fusionné avec `config/config.test.php` (base de test, aucun e-mail). |
 | `e(mixed $value): string` | Échappement HTML : `htmlspecialchars(..., ENT_QUOTES, 'UTF-8')`. **À utiliser pour toute donnée affichée.** |
 | `url(string $path): string` | Préfixe avec `BASE_PATH` (`url('/servers')` → `/cfai/servers`). |
 | `price(float\|string $amount): string` | Format monétaire français : `9,90 €` (espaces insécables). |
 | `render(string $template, array $data): string` | `extract($data, EXTR_SKIP)` + `require views/{template}.php` dans un tampon de sortie, renvoie le HTML. |
-| `view(string $template, array $data): void` | Rend le template puis l'injecte dans `layout.php` (`$title`, `$content`). `$data['title']` est obligatoire. |
-| `json(array $data, int $status = 200): never` | Envoie le code HTTP, l'en-tête JSON UTF-8, le corps (`JSON_UNESCAPED_UNICODE`) puis **`exit`**. |
-| `jsonBody(): array` | Décode `php://input` ; renvoie `[]` si le corps n'est pas un objet JSON valide. |
+| `view(string $template, array $data): void` | Rend le template puis l'injecte dans `layout.php` (`$title`, `$content`). `$data['title']` est obligatoire. Efface ensuite le message flash. |
+| `json(array $data, int $status = 200): never` | Envoie le code HTTP, l'en-tête JSON UTF-8, le corps (`JSON_UNESCAPED_UNICODE`) puis **`exit`**. Pour un formulaire envoyé sans JavaScript, délègue à `formResponse()`. |
+| `isFormRequest(): bool` | Vrai si la requête est un formulaire classique (`application/x-www-form-urlencoded`). |
+| `requestBody(): array` | `$_POST` pour un formulaire classique, sinon `php://input` décodé en JSON ; `[]` si le corps n'est pas un objet valide. |
+| `formResponse(array $data): never` | Réponse 303 : vers `redirect` s'il est présent, sinon retour à la page d'origine (chemin interne pris dans le `Referer`, `/` à défaut) avec le message `error` ou `message` gardé en session. |
+| `flash(string $form): array` | Message flash destiné à un formulaire (clé = chemin de l'API sans `/api`, ex. `/profile/password`), ou `[]`. |
 | `redirect(string $path): never` | En-tête `Location` (avec `BASE_PATH`) puis `exit`. |
 
 `json()` et `redirect()` sont typés **`never`** : ils servent de **retour anticipé**. C'est ce qui permet d'écrire des validations sans `else` :
@@ -224,7 +245,8 @@ if ($months < 1 || $months > 12) {
 
 ### 5.3 `Database`
 
-- Connexion PDO **unique et paresseuse** (`Database::connection()`), créée au premier appel à partir de `config/config.php`.
+- Connexion PDO **unique et paresseuse** (`Database::connection()`), créée au premier appel à partir de `config()`.
+- Juste après la connexion : `SET time_zone` sur le décalage courant de PHP (`date('P')`, soit `+01:00` ou `+02:00` selon l'heure d'été). `NOW()` et les `TIMESTAMP` de MySQL suivent ainsi l'heure de Paris, quel que soit le fuseau du serveur MySQL.
 - DSN `mysql:...;charset=utf8mb4`.
 - Options :
   - `ERRMODE_EXCEPTION` : toute erreur SQL lève une exception (rien n'est avalé) ;
@@ -253,10 +275,11 @@ Classes `final` à **méthodes statiques** qui encapsulent le SQL et renvoient d
 |---|---|
 | `User` | `find($id)`, `findByEmail($email)`, `create($name, $email, $hash)`, `markVerified($id)`, `updateName()`, `updatePassword()`, `setTwoFactor()` |
 | `Server` | `all()`, `find($id)` — chaque serveur inclut une colonne calculée **`available`** (stock restant) |
-| `Rental` | `create(...)`, `forUser($userId)`, `find($id, $userId)`, `cancel($id)` — chaque location inclut les infos du serveur et une colonne calculée **`state`** |
+| `Rental` | `endDate($start, $months)`, `create(...)` (renvoie `null` en rupture de stock), `forUser($userId)`, `find($id, $userId)`, `cancel($id)` — chaque location inclut les infos du serveur et une colonne calculée **`state`** |
 | `VerificationCode` | `create($userId, $purpose)`, `sentRecently($userId, $purpose)`, `verify($userId, $purpose, $code)` |
+| `LoginAttempt` | `record($email, $ip)`, `clear($email)`, `secondsToWait($email, $ip)` — voir [§ 9.4](#94-connexion) |
 
-`Server` et `Rental` définissent une constante `QUERY` (SELECT de base avec colonnes calculées) que leurs méthodes complètent par un `WHERE`.
+`Server` et `Rental` définissent une constante `QUERY` (SELECT de base avec colonnes calculées) que leurs méthodes complètent par un `WHERE`. La date du jour y est passée par PHP (`date('Y-m-d')`, premier paramètre) plutôt que par `CURDATE()`, pour ne dépendre que du fuseau de PHP.
 
 ### 5.6 `Mailer`
 
@@ -273,8 +296,8 @@ Déclarées dans `routes/web.php`, toutes gérées par `PageController`. Méthod
 | `/` | `home` | `home` | Public | Accueil : statistiques (nb de jeux, datacenters, serveurs en stock, prix mini), bandeau défilant des jeux, 3 premiers serveurs, FAQ, animations |
 | `/servers` | `servers` | `servers/index` | Public | Catalogue complet, recherche instantanée côté client |
 | `/servers/{id}` | `server` | `servers/show` | Public | Détail technique + prix. Connecté et en stock : choix de durée (1–12 mois) et bouton « Louer ». 404 si inconnu |
-| `/login` | `login` | `auth/index` (onglet connexion) | Public | `?reset=1` affiche « Mot de passe modifié » |
-| `/register` | `register` | `auth/index` (onglet inscription) | Public | Même vue que `/login`, autre onglet |
+| `/login` | `login` | `auth/index` (onglet connexion) | Visiteur | `?reset=1` affiche « Mot de passe modifié ». Connecté → `/rentals` |
+| `/register` | `register` | `auth/index` (onglet inscription) | Visiteur | Même vue que `/login`, autre onglet. Connecté → `/rentals` |
 | `/verify` | `verify` | `auth/verify` | Vérification en cours | Exige `$_SESSION['pending']` de type `register` ou `login`, sinon → `/login` |
 | `/forgot-password` | `forgotPassword` | `auth/forgot-password` | Public | Saisie de l'e-mail |
 | `/reset-password` | `resetPassword` | `auth/reset-password` | Réinitialisation en cours | Exige `pending` de type `reset_password`, sinon → `/forgot-password` |
@@ -293,7 +316,10 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
 ### 7.1 Conventions
 
 - **Requête** : corps JSON (`Content-Type: application/json`). Le front envoie aussi `Accept: application/json`.
-- **Réponse** : toujours un objet JSON, UTF-8, caractères non échappés.
+- **Réponse** : un objet JSON, UTF-8, caractères non échappés.
+- **Formulaire sans JavaScript** : une requête `application/x-www-form-urlencoded` est acceptée sur tous les POST. La réponse est alors une **redirection 303** :
+  - vers `redirect` quand la réponse JSON en contient un ;
+  - sinon vers la page d'origine (chemin interne lu dans le `Referer`, `/` à défaut), le message `error` ou `message` étant gardé en session et affiché une seule fois sous le formulaire concerné. Une session expirée (`401`) ramène ainsi sur la page, qui redirige vers `/login`.
 - **Authentification** : par **cookie de session** (pas de jeton). Les routes marquées « Connecté » répondent **401** sinon.
 - **Formes de réponse** :
 
@@ -315,7 +341,7 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
   | 404 | Ressource ou route introuvable |
   | 409 | Conflit : e-mail déjà utilisé, rupture de stock, location déjà inactive |
   | 422 | Données invalides (validation, code faux ou expiré, mot de passe incorrect) |
-  | 429 | Nouveau code demandé moins d'une minute après le précédent |
+  | 429 | Trop de tentatives de connexion, ou nouveau code demandé moins d'une minute après le précédent |
 
 ### 7.2 Endpoints
 
@@ -330,12 +356,12 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
 | Méthode | URL | Corps | Succès | Erreurs |
 |---|---|---|---|---|
 | POST | `/api/auth/register` | `{name, email, password}` | `201 {"redirect": "/verify"}` + e-mail de code | `422` nom vide / e-mail invalide / mot de passe < 8 · `409` e-mail déjà utilisé |
-| POST | `/api/auth/login` | `{email, password}` | `200 {"redirect": "/rentals"}` (connecté) ou `{"redirect": "/verify"}` (e-mail non vérifié ou 2FA active → code envoyé) | `401` e-mail ou mot de passe incorrect |
+| POST | `/api/auth/login` | `{email, password}` | `200 {"redirect": "/rentals"}` (connecté) ou `{"redirect": "/verify"}` (e-mail non vérifié ou 2FA active → code envoyé) | `401` e-mail ou mot de passe incorrect · `429` trop de tentatives (« Réessayez dans N minutes. ») |
 | POST | `/api/auth/verify` | `{code}` | `200 {"redirect": "/rentals"}` — connecte l'utilisateur ; si inscription : marque l'e-mail vérifié + e-mail de bienvenue | `400` aucune vérification en cours · `422` code invalide ou expiré |
 | POST | `/api/auth/resend` | `{}` | `200 {"message": "Un nouveau code vous a été envoyé."}` | `400` aucune vérification en cours · `429` moins d'une minute |
 | POST | `/api/auth/forgot-password` | `{email}` | `200 {"redirect": "/reset-password"}` (**même réponse que le compte existe ou non**) | `422` e-mail invalide |
 | POST | `/api/auth/reset-password` | `{code, password}` | `200 {"redirect": "/login?reset=1"}` — change le mot de passe et marque l'e-mail vérifié | `400` aucune réinitialisation en cours · `422` mot de passe < 8 ou code invalide |
-| POST | `/api/auth/logout` | `{}` | `200 {"ok": true}` | — |
+| POST | `/api/auth/logout` | `{}` | `200 {"redirect": "/"}` | — |
 
 L'e-mail est normalisé (`trim` + minuscules) avant toute recherche ou création.
 
@@ -373,7 +399,7 @@ Exemple réel (`GET /api/servers/1`) :
 | Méthode | URL | Corps | Succès | Erreurs |
 |---|---|---|---|---|
 | GET | `/api/rentals` | — | `200 {"rentals": [Rental, ...]}` (plus récentes d'abord) | `401` |
-| POST | `/api/rentals` | `{server_id, months}` (1 à 12) | `201 {"rental": {"id", "end_date", "total_price"}}` + e-mail de confirmation | `401` · `422` durée hors 1–12 · `404` serveur introuvable · `409` rupture de stock |
+| POST | `/api/rentals` | `{server_id, months}` (1 à 12) | `201 {"rental": {"id", "end_date", "total_price"}, "redirect": "/rentals"}` + e-mail de confirmation | `401` · `422` durée hors 1–12 · `404` serveur introuvable · `409` rupture de stock |
 | GET | `/api/rentals/{id}` | — | `200 {"rental": Rental}` | `401` · `404` introuvable ou pas à l'utilisateur |
 | POST | `/api/rentals/{id}/cancel` | `{}` | `200 {"redirect": "/rentals/{id}"}` + e-mail de résiliation | `401` · `404` · `409` location déjà inactive |
 
@@ -383,11 +409,9 @@ Un objet `Rental` contient toutes les colonnes de `rentals`, plus `server_name`,
 
 | Endpoint | Utilisé par |
 |---|---|
-| Tous les POST de `auth/*` et `profile*`, `rentals/{id}/cancel` | Formulaires `data-api-form` |
-| `POST /api/auth/resend` | Bouton « Renvoyer » (`data-resend`) |
-| `POST /api/auth/logout` | Bouton « Déconnexion » (`data-logout`) |
-| `POST /api/rentals` | Bouton « Louer ce serveur » (`data-rent`) |
-| `GET /api/me`, `GET /api/servers*`, `GET /api/rentals*` | **Non utilisés par le site** (les pages sont rendues côté serveur) : disponibles pour un client externe ou des tests |
+| Tous les POST sauf `auth/logout` | Formulaires `data-api-form` (JSON avec JavaScript, POST classique sinon), dont « Renvoyer » et « Louer ce serveur » |
+| `POST /api/auth/logout` | Formulaire « Déconnexion » de l'en-tête, toujours en POST classique |
+| `GET /api/me`, `GET /api/servers*`, `GET /api/rentals*` | **API publique** : non utilisée par les pages (rendues côté serveur), elle est conservée pour les clients externes (scripts, `curl`, Postman) et les tests. Son versionnement et sa pagination sont prévus au jalon J3 |
 
 ---
 
@@ -395,11 +419,22 @@ Un objet `Rental` contient toutes les colonnes de `rentals`, plus `server_name`,
 
 Base **`game_hosting`**, `utf8mb4` / `utf8mb4_unicode_ci`. Script : `database/schema.sql` (fait `DROP TABLE` puis recrée tout).
 
+Toutes les tables sont créées en **InnoDB** explicitement (`ENGINE = InnoDB`) : le `my.ini` de WAMP crée les tables en MyISAM par défaut, moteur qui ignore les transactions, les verrous de ligne et les clés étrangères (dont `ON DELETE CASCADE`).
+
+Les tests utilisent une seconde base, **`game_hosting_test`**, recréée à partir du même script avant chaque test.
+
 ```mermaid
 erDiagram
     users ||--o{ verification_codes : "a (ON DELETE CASCADE)"
     users ||--o{ rentals : loue
     servers ||--o{ rentals : "est loué"
+
+    login_attempts {
+        INT id PK
+        CHAR email_hash "SHA-256 de l'e-mail saisi"
+        VARCHAR ip_address
+        TIMESTAMP created_at
+    }
 
     users {
         INT id PK
@@ -452,6 +487,7 @@ erDiagram
 - **`verification_codes`** : codes à 6 chiffres **hachés**, un seul code actif par couple (utilisateur, usage). Supprimés automatiquement avec l'utilisateur.
 - **`servers`** : offres du catalogue. `stock` = nombre d'exemplaires louables en même temps. `icon` = nom d'icône Material Symbols (`forest`, `shield`, `build`…).
 - **`rentals`** : locations. `status` ne connaît que `active` / `cancelled` ; l'état « terminée » est **calculé** à partir de `end_date`.
+- **`login_attempts`** : échecs de connexion, sans lien avec `users` (une adresse inconnue est freinée comme une vraie). L'e-mail saisi est stocké sous forme d'**empreinte SHA-256** (longueur fixe, aucune adresse en clair). Index sur `(email_hash, created_at)` et `(ip_address, created_at)`. Les lignes d'un compte sont effacées à sa connexion réussie.
 
 ### Données de démo
 
@@ -464,7 +500,7 @@ erDiagram
 ```sql
 CAST(s.stock AS SIGNED) - (
     SELECT COUNT(*) FROM rentals r
-    WHERE r.server_id = s.id AND r.status = 'active' AND r.end_date >= CURDATE()
+    WHERE r.server_id = s.id AND r.status = 'active' AND r.end_date >= ?   -- date du jour passée par PHP
 ) AS available
 ```
 
@@ -475,7 +511,7 @@ Le `CAST ... AS SIGNED` évite une erreur MySQL de dépassement si le résultat 
 | Condition | `state` |
 |---|---|
 | `status = 'cancelled'` | `cancelled` (Résiliée) |
-| sinon `end_date >= CURDATE()` | `active` (Active) |
+| sinon `end_date >=` date du jour (PHP) | `active` (Active) |
 | sinon | `expired` (Terminée) |
 
 ---
@@ -524,10 +560,16 @@ sequenceDiagram
 
 ### 9.4 Connexion
 
-1. `POST /api/auth/login` vérifie e-mail + mot de passe (`password_verify`). Échec → 401 avec message générique.
-2. **E-mail non vérifié** → nouveau code `register`, redirection `/verify` (l'inscription reprend).
-3. **2FA activée** → code `login` envoyé, redirection `/verify` (« Vérification en deux étapes »).
-4. Sinon → `Auth::login()`, redirection `/rentals`.
+1. **Anti force brute** (`LoginAttempt`) : avant toute vérification, on compte les échecs de la dernière heure pour cet e-mail et pour l'IP (`REMOTE_ADDR`).
+   - Seuils : **5 échecs** pour un compte, **20** pour une IP (tous comptes confondus).
+   - Au seuil, attente de **1 minute** après le dernier échec, puis **doublée** à chaque nouvel échec (2, 4, 8… minutes), plafonnée à **1 heure**. Pendant l'attente, la tentative n'est même pas vérifiée : réponse **429** « Trop de tentatives de connexion. Réessayez dans N minutes. », y compris avec le bon mot de passe.
+   - Les échecs sont comptés pour toute adresse saisie, inscrite ou non : le blocage ne révèle pas qui a un compte.
+   - Une connexion réussie efface les échecs du compte.
+   - Les durées sont calculées par MySQL (`TIMESTAMPDIFF` sur `NOW()`), une seule horloge.
+2. `POST /api/auth/login` vérifie e-mail + mot de passe (`password_verify`). Échec → échec enregistré, 401 avec message générique.
+3. **E-mail non vérifié** → nouveau code `register`, redirection `/verify` (l'inscription reprend).
+4. **2FA activée** → code `login` envoyé, redirection `/verify` (« Vérification en deux étapes »).
+5. Sinon → `Auth::login()`, redirection `/rentals`.
 
 ### 9.5 Double authentification
 
@@ -545,7 +587,7 @@ Activée / désactivée depuis `/profile` via `POST /api/profile/two-factor`, av
 
 ### 9.7 Déconnexion
 
-`POST /api/auth/logout` détruit la session, le front redirige vers l'accueil.
+`POST /api/auth/logout` détruit la session et renvoie vers l'accueil (formulaire classique de l'en-tête, avec ou sans JavaScript).
 
 ---
 
@@ -555,10 +597,16 @@ Activée / désactivée depuis `/profile` via `POST /api/profile/two-factor`, av
 
 1. Utilisateur connecté obligatoire.
 2. `months` entre 1 et 12.
-3. Serveur existant et `available >= 1`.
-4. `start_date` = aujourd'hui, `end_date` = aujourd'hui + N mois (`DateTimeImmutable::modify`).
+3. Serveur existant (sinon 404).
+4. `start_date` = aujourd'hui, `end_date` = `Rental::endDate(aujourd'hui, N)` : **même jour N mois plus tard**, ramené au **dernier jour du mois** quand ce jour n'existe pas (31 janvier + 1 mois = 28 ou 29 février ; 31 mars + 1 mois = 30 avril).
 5. `total_price` = `price_per_month × months`, arrondi à 2 décimales.
-6. Insertion, e-mail de confirmation (durée, dates, total), réponse 201.
+6. `Rental::create()` dans une **transaction** :
+   - `SELECT id FROM servers WHERE id = ? FOR UPDATE` verrouille la ligne du serveur ;
+   - le stock disponible est relu (`available >= 1`), sinon annulation et **409** ;
+   - insertion puis `COMMIT`.
+
+   Deux demandes simultanées pour le dernier exemplaire passent donc l'une après l'autre : la seconde voit le stock à 0.
+7. E-mail de confirmation (durée, dates, total), réponse 201.
 
 Côté interface, le sélecteur de durée affiche le prix total de chaque option ; après succès, le front redirige vers `/rentals`.
 
@@ -570,7 +618,7 @@ Une location **occupe une unité de stock** tant qu'elle est `active` et non éc
 
 Calculs faits dans la vue `rentals/show.php` :
 
-- **Durée en mois** : différence entre début et fin.
+- **Durée en mois** : différence entre début et fin, un reste de jours comptant pour un mois entier (31 janvier → 30 avril = 3 mois).
 - **Jours restants** et **barre de progression** (% écoulé).
 - **Adresse de connexion fictive** : `{datacenter}-{id}.spawnly.test:{port}` (ex. `paris-4.spawnly.test:25565`), avec bouton « Copier ».
 - **Prix mensuel** affiché = `total_price / mois`.
@@ -618,6 +666,15 @@ Les sujets et introductions des codes sont centralisés dans la constante `AuthC
 - `view('dossier/nom', $data)` : rend la vue, puis l'injecte dans `layout.php`.
 - Les variables de `$data` deviennent des variables locales (`extract`).
 - **Partials** inclus avec `require ROOT_PATH . '/views/partials/...'` : ils partagent la portée de la vue appelante (variables attendues : `$server`, `$rental`, `$active`).
+- **Formulaires** : chacun a une `action` vers l'API, `method="post"` et l'attribut `data-api-form`. Ses zones de message sont pré-remplies par le serveur avec `flash()` (cas sans JavaScript) :
+
+  ```php
+  <?php $flash = flash('/auth/forgot-password'); ?>
+  <form data-api-form action="<?= e(url('/api/auth/forgot-password')) ?>" method="post">
+      …
+      <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
+  </form>
+  ```
 
 ### Layout (`views/layout.php`)
 
@@ -625,7 +682,8 @@ Les sujets et introductions des codes sont centralisés dans la constante `AuthC
 - Script en ligne **avant le rendu** : ajoute la classe `js` sur `<html>` et applique le thème (préférence `localStorage`, sinon `prefers-color-scheme`) → pas de flash de mauvais thème.
 - Chargement des polices et de Tailwind, **design system** (voir § 13.2).
 - `<body data-base="/cfai">` : expose `BASE_PATH` au JavaScript.
-- **Header** collant (flou d'arrière-plan) : logo, lien Serveurs, bascule de thème, puis « Mon espace » + « Déconnexion » si connecté, sinon « Connexion » + « Inscription ».
+- **Header** collant (flou d'arrière-plan) : logo, lien Serveurs, bascule de thème, puis « Mon espace » + « Déconnexion » (petit formulaire POST) si connecté, sinon « Connexion » + « Inscription ».
+- Règle CSS `html:not(.js) [data-js-only] { display: none; }` : les commandes qui n'ont de sens qu'avec JavaScript (bascule de thème, recherche du catalogue, bouton « Copier ») sont masquées sans lui.
 - **Footer** : liens catalogue / FAQ, liens de compte selon la connexion, liste des datacenters, copyright avec l'année courante.
 - `app.js` chargé en `defer` sur toutes les pages.
 
@@ -644,7 +702,7 @@ Les sujets et introductions des codes sont centralisés dans la constante `AuthC
 | `home.php` | Hero, fausse console serveur animée, compteurs, bandeau défilant des jeux (liste dupliquée, copie `aria-hidden`), section « Voisins bruyants » (canvas isométrique), 3 serveurs populaires, 4 arguments, 3 étapes, FAQ en `<details>`, appel à l'action. Charge `home.js` en module |
 | `servers/index.php` | Titre, champ de recherche, grille de `server-card` |
 | `servers/show.php` | Specs en grille `<dl>`, prix, stock, choix de durée + location (ou invitation à se connecter), liste « Inclus dans chaque offre » |
-| `auth/index.php` | Colonne décorative (grille de points animée, halo), onglets Connexion / Inscription (`role="tablist"`), deux formulaires |
+| `auth/index.php` | Colonne décorative (grille de points animée, halo), onglets Connexion / Inscription (`role="tablist"`, liens vers `/login` et `/register`), deux formulaires |
 | `auth/verify.php` | Texte adapté à l'usage (`register` ou `login`), champ code (`inputmode="numeric"`, `autocomplete="one-time-code"`), renvoi |
 | `auth/forgot-password.php` / `auth/reset-password.php` | Saisie e-mail ; puis code + nouveau mot de passe + renvoi |
 | `rentals/index.php` | 3 indicateurs, tableau des locations ou état vide avec lien vers le catalogue |
@@ -710,19 +768,17 @@ Script unique, piloté par des **attributs `data-*`** (pas de sélecteurs de cla
 
 | Attribut | Comportement |
 |---|---|
-| `data-api-form="/chemin"` | Intercepte la soumission, envoie les champs (`FormData` → objet → JSON) en POST à `/api/chemin`. Gère `redirect`, `message` (vide ensuite les champs mot de passe) et `error` |
+| `data-api-form` | Intercepte la soumission et envoie les champs (`FormData` → objet → JSON) en POST à l'`action` du formulaire. Gère `redirect`, `message` (vide ensuite les champs mot de passe) et `error`, ainsi que les erreurs réseau. Sans JavaScript, le formulaire part en POST classique |
 | `data-confirm="…"` | Sur un formulaire `data-api-form` : demande une confirmation `window.confirm` avant l'envoi |
-| `data-form-error` / `data-form-success` | Zones d'affichage des messages (masquées par `hidden`) |
-| `data-auth-tab` / `data-auth-panel` | Onglets Connexion / Inscription ; met à jour l'URL (`history.replaceState`) sans recharger |
+| `data-form-error` / `data-form-success` | Zones d'affichage des messages (masquées par `hidden`), à l'intérieur du formulaire |
+| `data-auth-tab` / `data-auth-panel` | Onglets Connexion / Inscription : ce sont des liens (`/login`, `/register`) ; avec JavaScript, le clic bascule de panneau sans recharger et met à jour l'URL (`history.replaceState`) |
 | `data-reveal` | Ajoute `is-visible` quand l'élément entre à l'écran (`IntersectionObserver`, seuil 10 %) |
-| `data-resend` / `data-resend-message` | Redemande un code (`/api/auth/resend`) et affiche le résultat en vert ou rouge |
 | `data-theme-toggle` | Bascule sombre / clair, mémorise dans `localStorage` |
 | `data-copy="texte"` / `data-copy-label` | Copie dans le presse-papiers, libellé → « Copié » |
-| `data-logout` | Déconnexion puis retour à l'accueil |
-| `data-rent="{id}"` | Location du serveur avec la durée du `<select id="months">`, puis redirection vers `/rentals` |
+| `data-js-only` | Élément masqué quand JavaScript est désactivé (règle CSS du layout) |
 | `data-search-input` / `data-server-card` + `data-search` | Filtre instantané des cartes (nom, jeu, datacenter) |
 
-Fonction partagée `post(path, data)` : `fetch` JSON vers `${base}/api${path}`, lève une `Error` avec le message `error` de l'API si la réponse n'est pas OK.
+« Renvoyer le code » et « Louer ce serveur » sont de simples formulaires `data-api-form` ; la déconnexion est un formulaire classique, sans JavaScript.
 
 ### 13.4 `home.js` (accueil uniquement, module ES)
 
@@ -757,9 +813,12 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
 | XSS | `e()` (`htmlspecialchars`) sur toute donnée affichée ; entiers forcés par `(int)` ; dans les e-mails aussi |
 | Mots de passe | `password_hash(PASSWORD_DEFAULT)` / `password_verify` ; 8 caractères minimum (vérifié côté serveur) |
 | Codes de vérification | Hachés, 10 min, 5 tentatives, usage unique, 1 envoi par minute |
-| Fixation de session | `session_regenerate_id(true)` à chaque connexion |
-| Vol de cookie | Cookie de session `HttpOnly` |
-| CSRF | Cookie `SameSite=Lax` (non envoyé sur les POST inter-sites) + API en JSON uniquement |
+| Fixation de session | `session_regenerate_id(true)` à chaque connexion ; `session.use_strict_mode` refuse un identifiant de session inventé |
+| Vol de cookie | Cookie de session `HttpOnly`, `Secure` dès que le site est servi en HTTPS |
+| CSRF | Cookie `SameSite=Lax` (non envoyé sur les POST inter-sites). `Lax` plutôt que `Strict` : avec `Strict`, un lien reçu par e-mail (« Voir mes locations ») arriverait déconnecté. Jeton CSRF explicite prévu au jalon J2 |
+| Force brute sur la connexion | 5 échecs par compte ou 20 par IP sur une heure, puis délai progressif (1 min doublée à chaque échec, max 1 h) — voir [§ 9.4](#94-connexion) |
+| Survente | Stock vérifié et location insérée dans une transaction, ligne du serveur verrouillée (`FOR UPDATE`) |
+| Redirection ouverte | Le retour des formulaires sans JavaScript ne reprend du `Referer` qu'un chemin interne simple (`/mot/mot`), sinon `/` |
 | Énumération des comptes | Message générique à la connexion ; parcours « mot de passe oublié » identique que l'e-mail existe ou non |
 | Accès aux données d'autrui | `Rental::find($id, $userId)` filtre toujours par propriétaire → 404 sinon |
 | Actions sensibles | Mot de passe actuel exigé pour le changer et pour (dés)activer la 2FA ; confirmation avant résiliation |
@@ -809,6 +868,35 @@ La solution la plus simple qui fonctionne. Pas d'abstraction « au cas où ».
 - `const` par défaut, `async/await`, fonctions fléchées.
 - Comportements attachés via attributs `data-*` ; aucune logique dans le HTML (`onclick` absent).
 - Aucun bundler ni import : `app.js` est chargé en `defer`, `home.js` en `type="module"` (portée isolée).
+- **Amélioration progressive** : le HTML fonctionne seul (liens, formulaires avec `action`) ; le JavaScript améliore l'expérience sans être indispensable.
+
+### 15.1 Tests et lint
+
+Sans dépendance (choix KISS validé) : un mini-lanceur en PHP pur et `php -l`.
+
+| Commande | Rôle |
+|---|---|
+| `bin\test.bat` | Lance `tests/run.php` avec le PHP de WAMP |
+| `bin\lint.bat` | `php -l` sur tous les fichiers PHP de `bin/`, `config/`, `public/`, `routes/`, `src/`, `tests/`, `views/` |
+
+Fonctionnement de `tests/run.php` :
+
+1. Positionne `APP_ENV=test` : `config()` charge alors `config/config.test.php` (base `game_hosting_test`, clé Mailjet vide → aucun e-mail).
+2. Démarre le serveur PHP intégré (`php -S 127.0.0.1:8765 -t public`) avec le même environnement.
+3. Charge chaque fichier `tests/*Test.php`, qui **renvoie un tableau** `'description en français' => function () { … }`.
+4. Avant **chaque** test, recrée les tables de `game_hosting_test` à partir de `database/schema.sql` (tests indépendants).
+5. Affiche `[ok]` / `[KO]` avec le message et la ligne du test fautif ; code de sortie 1 en cas d'échec.
+
+Outils de `tests/helpers.php` :
+
+| Outil | Rôle |
+|---|---|
+| `assertSame($attendu, $obtenu, $message)` / `assertTrue($condition, $message)` | Assertions (lèvent une `AssertionError`) |
+| `createUser($surcharges)` | Crée un compte vérifié, mot de passe `TEST_PASSWORD` |
+| `loggedIn($user)` | Renvoie un `Browser` connecté avec ce compte |
+| `Browser` | Client HTTP de test (cURL, cookies conservés) : `get()`, `json()` (appel JavaScript), `form()` (formulaire sans JavaScript, avec `Referer`) |
+
+Les tests unitaires appellent directement les modèles (base de test) ; les tests d'intégration passent par HTTP, comme un navigateur.
 
 ### Commits
 
@@ -822,15 +910,31 @@ feat: ajoute le formulaire de contact
 
 ## 16. Limites connues
 
-Points constatés à la lecture du code, utiles à connaître avant d'aller plus loin :
+### Limites restantes
 
-- **JavaScript obligatoire** : les formulaires n'ont pas d'attribut `action` ; sans JS, ni connexion ni location ne fonctionnent.
-- **Concurrence sur le stock** : la vérification `available >= 1` et l'insertion ne sont pas dans une transaction ; deux locations simultanées sur la dernière unité pourraient toutes deux passer.
-- **Pas de limitation des tentatives de connexion** : seuls les codes de vérification sont limités (5 essais, 1 envoi/min).
-- **Fin de mois** : `+N months` de PHP déborde sur certaines dates (31 janvier + 1 mois = 3 mars).
-- **Fuseaux** : les dates de location sont calculées en PHP (`Europe/Paris`) mais comparées à `CURDATE()` de MySQL (fuseau du serveur MySQL) ; identique en local, à surveiller en production.
-- **Cookie de session non `Secure`** : adapté au HTTP local ; à ajouter derrière HTTPS.
-- **Pages d'auth accessibles une fois connecté** : `/login` et `/register` ne redirigent pas un utilisateur déjà connecté.
-- **Endpoints GET de l'API non utilisés** par le site (`/api/me`, `/api/servers*`, `/api/rentals*`).
-- **Paiement fictif** : aucune intégration de paiement, la location est confirmée immédiatement ; l'adresse de connexion est simulée (`*.spawnly.test`).
-- **Pas de tests automatisés** ni d'outil de lint configuré (vérification manuelle + `php -l`).
+| Limite | Statut |
+|---|---|
+| **Sans JavaScript, le site n'est pas mis en forme** : les formulaires fonctionnent, mais Tailwind est compilé dans le navigateur par son CDN | Reporté au jalon J3 (CSS statique généré par le CLI Tailwind) |
+| **Résiliation sans JavaScript sans confirmation** : `data-confirm` repose sur `window.confirm` | Accepté : avec JavaScript (cas normal), la confirmation est demandée |
+| **Saisies perdues après une erreur sans JavaScript** : seul le message est conservé (l'e-mail est à retaper) | Accepté (KISS) |
+| **Blocage d'un compte par un tiers** : 5 mauvais mots de passe sur l'adresse de quelqu'un retardent sa connexion | Accepté : le blocage est temporaire (délai), jamais définitif |
+| **`login_attempts` grossit** : les échecs anciens ne sont pas purgés | Reporté au jalon J5 (purge planifiée) |
+| **Pas de jeton CSRF explicite** : la protection repose sur `SameSite=Lax` | Reporté au jalon J2 |
+| **Lint limité à la syntaxe** : pas d'analyse statique (PHPStan) ni de style (PSR-12) | Choix : aucune dépendance |
+| **API publique non versionnée ni paginée** (`/api/me`, `/api/servers*`, `/api/rentals*`) | Reporté au jalon J3 |
+| **Paiement fictif** : la location est confirmée immédiatement ; l'adresse de connexion est simulée (`*.spawnly.test`) | Reporté au jalon J6 (paiement et provisioning simulés) |
+
+### Corrigé au jalon J1 (robustesse)
+
+| Ancienne limite | Correction |
+|---|---|
+| Tables en MyISAM (défaut de WAMP) : transactions et clés étrangères ignorées | `ENGINE = InnoDB` sur toutes les tables |
+| Survente possible du dernier exemplaire | Transaction + `SELECT … FOR UPDATE` ([§ 10](#10-locations-et-stock)) |
+| `+N months` débordait (31 janvier + 1 mois = 3 mars) | `Rental::endDate()` : dernier jour du mois ([§ 10](#10-locations-et-stock)) |
+| Fuseaux PHP / MySQL différents (`CURDATE()`) | `time_zone` de la connexion aligné sur PHP, date du jour passée par PHP ([§ 5.3](#53-database)) |
+| Cookie jamais `Secure` | `Secure` en HTTPS, mode strict des sessions ([§ 14](#14-sécurité)) |
+| `/login` et `/register` accessibles une fois connecté | Redirection vers `/rentals` ([§ 6](#6-routes-html)) |
+| JavaScript obligatoire pour tous les formulaires | Amélioration progressive ([§ 7.1](#71-conventions)) |
+| Aucune limitation des tentatives de connexion | `LoginAttempt` ([§ 9.4](#94-connexion)) |
+| Endpoints GET non utilisés | Assumés comme API publique ([§ 7.3](#73-utilisation-des-endpoints-par-le-front)) |
+| Pas de tests ni de lint | `bin\test.bat`, `bin\lint.bat` ([§ 15.1](#151-tests-et-lint)) |
