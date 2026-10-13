@@ -248,7 +248,7 @@ Votre documentation technique est déjà d'un très bon niveau ; poussez-la et c
 
 - [ ] 🔴 Section « Limites connues » vidée de tout point 🔴/🟠 non traité ou reporté avec justification.
 - [ ] 🔴 Zéro secret dans le dépôt ; scan de vulnérabilités sans faille haute ; CSP active.
-- [ ] 🟠 Couverture de tests ≥ 60 % sur le cœur métier ; CI verte ; tests sur transactions et dates.
+- [x] 🟠 Couverture de tests ≥ 60 % sur le cœur métier ; CI verte ; tests sur transactions et dates. — ✅ J2 (82,6 %, CI GitHub Actions verte)
 - [ ] 🟠 Lighthouse ≥ 90 (Performance, Accessibilité, SEO) sur les pages clés.
 - [ ] 🟠 Parcours complet testé : inscription → **paiement simulé** → **provisioning simulé** → reçu → résiliation (sans transaction ni serveur réel).
 - [ ] 🟠 Réinstallation sur un WAMP vierge reproductible, en suivant uniquement la checklist documentée.
