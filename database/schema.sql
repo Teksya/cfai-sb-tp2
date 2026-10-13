@@ -1,6 +1,8 @@
 CREATE DATABASE IF NOT EXISTS game_hosting CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE game_hosting;
 
+-- WAMP crée les tables en MyISAM par défaut (my.ini) : InnoDB est indispensable pour les transactions et les clés étrangères.
+
 DROP TABLE IF EXISTS verification_codes;
 DROP TABLE IF EXISTS rentals;
 DROP TABLE IF EXISTS servers;
@@ -14,7 +16,7 @@ CREATE TABLE users (
     email_verified_at DATETIME NULL,
     two_factor_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+) ENGINE = InnoDB;
 
 CREATE TABLE verification_codes (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -25,7 +27,7 @@ CREATE TABLE verification_codes (
     expires_at DATETIME NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-);
+) ENGINE = InnoDB;
 
 CREATE TABLE servers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -41,7 +43,7 @@ CREATE TABLE servers (
     slots SMALLINT UNSIGNED NOT NULL,
     price_per_month DECIMAL(8, 2) NOT NULL,
     stock INT UNSIGNED NOT NULL DEFAULT 1
-);
+) ENGINE = InnoDB;
 
 CREATE TABLE rentals (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -54,7 +56,7 @@ CREATE TABLE rentals (
     cancelled_at DATETIME NULL,
     FOREIGN KEY (server_id) REFERENCES servers (id),
     FOREIGN KEY (user_id) REFERENCES users (id)
-);
+) ENGINE = InnoDB;
 
 INSERT INTO servers (name, game, icon, description, cpu, ram_gb, storage_gb, datacenter, port, slots, price_per_month, stock) VALUES
 ('Minecraft Survie', 'Minecraft', 'forest', 'Serveur Java compatible plugins et mods, idéal pour jouer entre amis. Sauvegardes quotidiennes incluses.', '2 vCPU Intel Xeon', 4, 40, 'Paris', 25565, 20, 9.90, 10),
