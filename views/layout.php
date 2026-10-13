@@ -139,6 +139,10 @@ use App\Auth;
             }
         }
 
+        html:not(.js) [data-js-only] {
+            display: none;
+        }
+
         .js [data-reveal] {
             opacity: 0;
             transform: translateY(1.25rem);
@@ -168,13 +172,15 @@ use App\Auth;
             </a>
             <a href="<?= e(url('/servers')) ?>" class="text-sm text-muted transition-colors hover:text-fg">Serveurs</a>
             <div class="ml-auto flex items-center gap-2">
-                <button type="button" data-theme-toggle aria-label="Changer de thème" title="Changer de thème" class="btn btn-ghost w-10 px-0">
+                <button type="button" data-theme-toggle data-js-only aria-label="Changer de thème" title="Changer de thème" class="btn btn-ghost w-10 px-0">
                     <span class="icon text-xl light:hidden">light_mode</span>
                     <span class="icon text-xl dark:hidden">dark_mode</span>
                 </button>
                 <?php if (Auth::check()): ?>
                     <a href="<?= e(url('/rentals')) ?>" class="btn btn-ghost">Mon espace</a>
-                    <button type="button" data-logout class="btn text-muted hover:text-fg">Déconnexion</button>
+                    <form action="<?= e(url('/api/auth/logout')) ?>" method="post">
+                        <button type="submit" class="btn text-muted hover:text-fg">Déconnexion</button>
+                    </form>
                 <?php else: ?>
                     <a href="<?= e(url('/login')) ?>" class="btn btn-ghost">Connexion</a>
                     <a href="<?= e(url('/register')) ?>" class="btn btn-primary">Inscription</a>

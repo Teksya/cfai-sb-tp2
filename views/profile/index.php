@@ -6,7 +6,8 @@
         <h2 class="text-xl font-semibold tracking-tight">Informations</h2>
         <p class="mt-1 font-mono text-xs text-faint">membre depuis le <?= e(date('d/m/Y', strtotime($user['created_at']))) ?></p>
 
-        <form data-api-form="/profile" class="mt-6 space-y-5">
+        <?php $profileFlash = flash('/profile'); ?>
+        <form data-api-form action="<?= e(url('/api/profile')) ?>" method="post" class="mt-6 space-y-5">
             <label class="block">
                 <span class="label">Nom</span>
                 <input name="name" type="text" required autocomplete="name" value="<?= e($user['name']) ?>" class="input">
@@ -16,8 +17,8 @@
                 <p class="rounded-lg border border-line px-3.5 py-2.5 font-mono text-sm text-muted"><?= e($user['email']) ?></p>
             </div>
 
-            <p data-form-error class="hidden text-sm text-danger"></p>
-            <p data-form-success class="hidden text-sm text-ok"></p>
+            <p data-form-error class="<?= isset($profileFlash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($profileFlash['error'] ?? '') ?></p>
+            <p data-form-success class="<?= isset($profileFlash['message']) ? '' : 'hidden ' ?>text-sm text-ok"><?= e($profileFlash['message'] ?? '') ?></p>
 
             <button type="submit" class="btn btn-primary">Enregistrer</button>
         </form>
@@ -26,7 +27,8 @@
     <div class="card p-6 sm:p-8">
         <h2 class="text-xl font-semibold tracking-tight">Mot de passe</h2>
 
-        <form data-api-form="/profile/password" class="mt-6 space-y-5">
+        <?php $passwordFlash = flash('/profile/password'); ?>
+        <form data-api-form action="<?= e(url('/api/profile/password')) ?>" method="post" class="mt-6 space-y-5">
             <label class="block">
                 <span class="label">Mot de passe actuel</span>
                 <input name="current_password" type="password" required autocomplete="current-password" class="input">
@@ -36,8 +38,8 @@
                 <input name="password" type="password" required minlength="8" autocomplete="new-password" class="input">
             </label>
 
-            <p data-form-error class="hidden text-sm text-danger"></p>
-            <p data-form-success class="hidden text-sm text-ok"></p>
+            <p data-form-error class="<?= isset($passwordFlash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($passwordFlash['error'] ?? '') ?></p>
+            <p data-form-success class="<?= isset($passwordFlash['message']) ? '' : 'hidden ' ?>text-sm text-ok"><?= e($passwordFlash['message'] ?? '') ?></p>
 
             <button type="submit" class="btn btn-primary">Changer le mot de passe</button>
         </form>
@@ -56,14 +58,15 @@
             <?php endif; ?>
         </div>
 
-        <form data-api-form="/profile/two-factor" class="mt-6 max-w-sm space-y-5">
+        <?php $twoFactorFlash = flash('/profile/two-factor'); ?>
+        <form data-api-form action="<?= e(url('/api/profile/two-factor')) ?>" method="post" class="mt-6 max-w-sm space-y-5">
             <input type="hidden" name="enabled" value="<?= $user['two_factor_enabled'] ? '0' : '1' ?>">
             <label class="block">
                 <span class="label">Confirmez avec votre mot de passe</span>
                 <input name="password" type="password" required autocomplete="current-password" class="input">
             </label>
 
-            <p data-form-error class="hidden text-sm text-danger"></p>
+            <p data-form-error class="<?= isset($twoFactorFlash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($twoFactorFlash['error'] ?? '') ?></p>
 
             <?php if ($user['two_factor_enabled']): ?>
                 <button type="submit" class="btn btn-danger">Désactiver</button>

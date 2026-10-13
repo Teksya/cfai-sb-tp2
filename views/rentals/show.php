@@ -33,7 +33,7 @@ $address = strtolower($rental['datacenter']) . '-' . $rental['id'] . '.spawnly.t
                 <p class="font-mono text-xs text-faint">adresse de connexion</p>
                 <p class="mt-1 truncate font-mono text-lg"><?= e($address) ?></p>
             </div>
-            <button type="button" data-copy="<?= e($address) ?>" class="btn btn-ghost">
+            <button type="button" data-copy="<?= e($address) ?>" data-js-only class="btn btn-ghost">
                 <span class="icon text-lg">content_copy</span>
                 <span data-copy-label>Copier</span>
             </button>
@@ -80,8 +80,9 @@ $address = strtolower($rental['datacenter']) . '-' . $rental['id'] . '.spawnly.t
         </dl>
 
         <?php if ($rental['state'] === 'active'): ?>
-            <form data-api-form="/rentals/<?= (int) $rental['id'] ?>/cancel" data-confirm="Résilier cette location ? Le serveur sera arrêté immédiatement." class="mt-8">
-                <p data-form-error class="mb-3 hidden text-sm text-danger"></p>
+            <?php $flash = flash("/rentals/{$rental['id']}/cancel"); ?>
+            <form data-api-form action="<?= e(url("/api/rentals/{$rental['id']}/cancel")) ?>" method="post" data-confirm="Résilier cette location ? Le serveur sera arrêté immédiatement." class="mt-8">
+                <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>mb-3 text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
                 <button type="submit" class="btn btn-danger w-full">Résilier la location</button>
             </form>
             <p class="mt-3 text-xs text-faint">La résiliation arrête le serveur immédiatement.</p>

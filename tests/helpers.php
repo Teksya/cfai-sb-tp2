@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\User;
 
 const TEST_HOST = '127.0.0.1:8765';
+const TEST_URL = 'http://' . TEST_HOST;
 const TEST_PASSWORD = 'motdepasse-test';
 
 function assertSame(mixed $expected, mixed $actual, string $message = ''): void
@@ -83,16 +84,16 @@ final class Browser
         return $this->send($path, ['Content-Type: application/json', 'Accept: application/json']);
     }
 
-    public function form(string $path, array $data = []): array
+    public function form(string $path, array $data = [], string $referer = ''): array
     {
         curl_setopt($this->curl, CURLOPT_POSTFIELDS, http_build_query($data));
 
-        return $this->send($path, ['Content-Type: application/x-www-form-urlencoded']);
+        return $this->send($path, ['Content-Type: application/x-www-form-urlencoded', "Referer: {$referer}"]);
     }
 
     private function send(string $path, array $headers): array
     {
-        curl_setopt_array($this->curl, [CURLOPT_URL => 'http://' . TEST_HOST . $path, CURLOPT_HTTPHEADER => $headers]);
+        curl_setopt_array($this->curl, [CURLOPT_URL => TEST_URL . $path, CURLOPT_HTTPHEADER => $headers]);
         $response = (string) curl_exec($this->curl);
         $headerSize = curl_getinfo($this->curl, CURLINFO_HEADER_SIZE);
         $body = substr($response, $headerSize);

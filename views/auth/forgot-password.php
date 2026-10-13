@@ -3,13 +3,14 @@
         <h1 class="text-3xl font-semibold tracking-tight">Mot de passe<br><span class="text-faint">oublié ?</span></h1>
         <p class="mt-4 text-muted">Indiquez votre adresse e-mail : nous vous enverrons un code pour choisir un nouveau mot de passe.</p>
 
-        <form data-api-form="/auth/forgot-password" class="card mt-8 space-y-5 p-6 sm:p-8">
+        <?php $flash = flash('/auth/forgot-password'); ?>
+        <form data-api-form action="<?= e(url('/api/auth/forgot-password')) ?>" method="post" class="card mt-8 space-y-5 p-6 sm:p-8">
             <label class="block">
                 <span class="label">Email</span>
                 <input name="email" type="email" required autocomplete="email" class="input">
             </label>
 
-            <p data-form-error class="hidden text-sm text-danger"></p>
+            <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
 
             <button type="submit" class="btn btn-primary w-full">Recevoir un code</button>
         </form>

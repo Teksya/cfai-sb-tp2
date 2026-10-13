@@ -53,7 +53,7 @@ final class RentalController
     public function store(): void
     {
         $user = Auth::requireUser();
-        $data = jsonBody();
+        $data = requestBody();
         $serverId = (int) ($data['server_id'] ?? 0);
         $months = (int) ($data['months'] ?? 0);
 
@@ -92,6 +92,7 @@ final class RentalController
                 'end_date' => $end->format('Y-m-d'),
                 'total_price' => $total,
             ],
+            'redirect' => '/rentals',
         ], 201);
     }
 }

@@ -45,21 +45,60 @@ function render(string $template, array $data = []): string
 function view(string $template, array $data = []): void
 {
     echo render('layout', ['title' => $data['title'], 'content' => render($template, $data)]);
+    unset($_SESSION['flash']);
 }
 
 function json(array $data, int $status = 200): never
 {
+    if (isFormRequest()) {
+        formResponse($data);
+    }
+
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     exit;
 }
 
-function jsonBody(): array
+function isFormRequest(): bool
 {
+    return str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/x-www-form-urlencoded');
+}
+
+function requestBody(): array
+{
+    if (isFormRequest()) {
+        return $_POST;
+    }
+
     $data = json_decode(file_get_contents('php://input'), true);
 
     return is_array($data) ? $data : [];
+}
+
+// Formulaire envoyé sans JavaScript : on renvoie vers une page (303) au lieu de répondre en JSON,
+// et le message d'erreur ou de succès est gardé en session pour cette page.
+function formResponse(array $data): never
+{
+    http_response_code(303);
+
+    if (isset($data['redirect'])) {
+        redirect($data['redirect']);
+    }
+
+    $form = substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(BASE_PATH . '/api'));
+    $_SESSION['flash'] = ['form' => $form] + array_intersect_key($data, ['error' => true, 'message' => true]);
+    $back = substr((string) parse_url($_SERVER['HTTP_REFERER'] ?? '', PHP_URL_PATH), strlen(BASE_PATH));
+
+    // Seul un chemin interne simple est repris du Referer, pour ne jamais rediriger hors du site.
+    redirect(preg_match('#^(/[\w-]+)+$#', $back) ? $back : '/');
+}
+
+function flash(string $form): array
+{
+    $flash = $_SESSION['flash'] ?? [];
+
+    return ($flash['form'] ?? null) === $form ? $flash : [];
 }
 
 function redirect(string $path): never

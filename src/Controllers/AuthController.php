@@ -25,7 +25,7 @@ final class AuthController
 
     public function register(): void
     {
-        $data = jsonBody();
+        $data = requestBody();
         $name = trim((string) ($data['name'] ?? ''));
         $email = strtolower(trim((string) ($data['email'] ?? '')));
         $password = (string) ($data['password'] ?? '');
@@ -46,7 +46,7 @@ final class AuthController
 
     public function login(): void
     {
-        $data = jsonBody();
+        $data = requestBody();
         $email = strtolower(trim((string) ($data['email'] ?? '')));
         $password = (string) ($data['password'] ?? '');
         $ipAddress = $_SERVER['REMOTE_ADDR'];
@@ -84,7 +84,7 @@ final class AuthController
     public function verify(): void
     {
         $pending = $_SESSION['pending'] ?? null;
-        $code = trim((string) (jsonBody()['code'] ?? ''));
+        $code = trim((string) (requestBody()['code'] ?? ''));
 
         if ($pending === null || $pending['purpose'] === 'reset_password') {
             json(['error' => 'Aucune vérification en cours.'], 400);
@@ -128,7 +128,7 @@ final class AuthController
 
     public function forgotPassword(): void
     {
-        $email = strtolower(trim((string) (jsonBody()['email'] ?? '')));
+        $email = strtolower(trim((string) (requestBody()['email'] ?? '')));
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             json(['error' => 'Adresse e-mail invalide.'], 422);
@@ -149,7 +149,7 @@ final class AuthController
     public function resetPassword(): void
     {
         $pending = $_SESSION['pending'] ?? null;
-        $data = jsonBody();
+        $data = requestBody();
         $code = trim((string) ($data['code'] ?? ''));
         $password = (string) ($data['password'] ?? '');
 
@@ -176,7 +176,7 @@ final class AuthController
     {
         Auth::logout();
 
-        json(['ok' => true]);
+        json(['redirect' => '/']);
     }
 
     private function startVerification(array $user, string $purpose): void

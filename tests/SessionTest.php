@@ -13,7 +13,7 @@ return [
     },
 
     "un identifiant de session inventé n'est pas accepté" => function () {
-        $curl = curl_init('http://' . TEST_HOST . '/login');
+        $curl = curl_init(TEST_URL . '/login');
         curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIE => 'PHPSESSID=identifiantinvente123']);
         preg_match('/^Set-Cookie: PHPSESSID=([^;]+)/mi', (string) curl_exec($curl), $cookie);
 

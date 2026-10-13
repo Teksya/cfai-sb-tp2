@@ -39,14 +39,18 @@
             <p class="mt-4 flex items-center gap-2 font-mono text-sm text-ok"><span class="status-dot"></span><?= (int) $server['available'] ?> en stock</p>
 
             <?php if (\App\Auth::check()): ?>
-                <label for="months" class="label mt-6">Durée de location</label>
-                <select id="months" class="input">
-                    <?php for ($month = 1; $month <= 12; $month++): ?>
-                        <option value="<?= $month ?>"><?= $month ?> mois · <?= price($server['price_per_month'] * $month) ?></option>
-                    <?php endfor; ?>
-                </select>
-                <button type="button" data-rent="<?= (int) $server['id'] ?>" class="btn btn-primary mt-4 w-full">Louer ce serveur</button>
-                <p data-form-error class="mt-3 hidden text-sm text-danger"></p>
+                <?php $flash = flash('/rentals'); ?>
+                <form data-api-form action="<?= e(url('/api/rentals')) ?>" method="post">
+                    <input type="hidden" name="server_id" value="<?= (int) $server['id'] ?>">
+                    <label for="months" class="label mt-6">Durée de location</label>
+                    <select id="months" name="months" class="input">
+                        <?php for ($month = 1; $month <= 12; $month++): ?>
+                            <option value="<?= $month ?>"><?= $month ?> mois · <?= price($server['price_per_month'] * $month) ?></option>
+                        <?php endfor; ?>
+                    </select>
+                    <button type="submit" class="btn btn-primary mt-4 w-full">Louer ce serveur</button>
+                    <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>mt-3 text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
+                </form>
             <?php else: ?>
                 <p class="mt-6 text-sm text-muted">Connectez-vous pour louer ce serveur.</p>
                 <a href="<?= e(url('/login')) ?>" class="btn btn-primary mt-4 w-full">Se connecter</a>

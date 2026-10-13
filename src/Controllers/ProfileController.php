@@ -12,7 +12,7 @@ final class ProfileController
     public function update(): void
     {
         $userId = Auth::requireUser()['id'];
-        $name = trim((string) (jsonBody()['name'] ?? ''));
+        $name = trim((string) (requestBody()['name'] ?? ''));
 
         if ($name === '') {
             json(['error' => 'Le nom est obligatoire.'], 422);
@@ -27,7 +27,7 @@ final class ProfileController
     public function password(): void
     {
         $user = User::find(Auth::requireUser()['id']);
-        $data = jsonBody();
+        $data = requestBody();
         $password = (string) ($data['password'] ?? '');
 
         if (!password_verify((string) ($data['current_password'] ?? ''), $user['password_hash'])) {
@@ -46,7 +46,7 @@ final class ProfileController
     public function twoFactor(): void
     {
         $user = User::find(Auth::requireUser()['id']);
-        $data = jsonBody();
+        $data = requestBody();
 
         if (!password_verify((string) ($data['password'] ?? ''), $user['password_hash'])) {
             json(['error' => 'Mot de passe incorrect.'], 422);

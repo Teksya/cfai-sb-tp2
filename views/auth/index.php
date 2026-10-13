@@ -18,15 +18,16 @@
     <div class="flex items-center justify-center px-4 py-14 sm:py-20">
         <div class="w-full max-w-md">
             <div role="tablist" aria-label="Connexion ou inscription" class="grid grid-cols-2 gap-1 rounded-lg border border-line p-1 text-sm">
-                <button type="button" role="tab" data-auth-tab="login" aria-selected="<?= $tab === 'login' ? 'true' : 'false' ?>" class="h-9 cursor-pointer rounded-md text-muted transition-colors hover:text-fg aria-selected:bg-raised aria-selected:text-fg">Connexion</button>
-                <button type="button" role="tab" data-auth-tab="register" aria-selected="<?= $tab === 'register' ? 'true' : 'false' ?>" class="h-9 cursor-pointer rounded-md text-muted transition-colors hover:text-fg aria-selected:bg-raised aria-selected:text-fg">Inscription</button>
+                <a href="<?= e(url('/login')) ?>" role="tab" data-auth-tab="login" aria-selected="<?= $tab === 'login' ? 'true' : 'false' ?>" class="flex h-9 items-center justify-center rounded-md text-muted transition-colors hover:text-fg aria-selected:bg-raised aria-selected:text-fg">Connexion</a>
+                <a href="<?= e(url('/register')) ?>" role="tab" data-auth-tab="register" aria-selected="<?= $tab === 'register' ? 'true' : 'false' ?>" class="flex h-9 items-center justify-center rounded-md text-muted transition-colors hover:text-fg aria-selected:bg-raised aria-selected:text-fg">Inscription</a>
             </div>
 
             <?php if ($passwordReset): ?>
                 <p class="mt-6 flex items-center gap-2 font-mono text-sm text-ok"><span class="status-dot"></span>Mot de passe modifié. Vous pouvez vous connecter.</p>
             <?php endif; ?>
 
-            <form data-auth-panel="login" data-api-form="/auth/login" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'login' ? '' : 'hidden' ?>>
+            <?php $loginFlash = flash('/auth/login'); ?>
+            <form data-auth-panel="login" data-api-form action="<?= e(url('/api/auth/login')) ?>" method="post" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'login' ? '' : 'hidden' ?>>
                 <h1 class="text-3xl font-semibold tracking-tight">Bon retour<br><span class="text-faint">parmi nous.</span></h1>
                 <label class="block">
                     <span class="label">Email</span>
@@ -40,12 +41,13 @@
                     <input name="password" type="password" required autocomplete="current-password" class="input">
                 </label>
 
-                <p data-form-error class="hidden text-sm text-danger"></p>
+                <p data-form-error class="<?= isset($loginFlash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($loginFlash['error'] ?? '') ?></p>
 
                 <button type="submit" class="btn btn-primary w-full">Se connecter</button>
             </form>
 
-            <form data-auth-panel="register" data-api-form="/auth/register" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'register' ? '' : 'hidden' ?>>
+            <?php $registerFlash = flash('/auth/register'); ?>
+            <form data-auth-panel="register" data-api-form action="<?= e(url('/api/auth/register')) ?>" method="post" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'register' ? '' : 'hidden' ?>>
                 <h1 class="text-3xl font-semibold tracking-tight">Créer un compte<br><span class="text-faint">en une minute.</span></h1>
                 <label class="block">
                     <span class="label">Nom</span>
@@ -60,7 +62,7 @@
                     <input name="password" type="password" required minlength="8" autocomplete="new-password" class="input">
                 </label>
 
-                <p data-form-error class="hidden text-sm text-danger"></p>
+                <p data-form-error class="<?= isset($registerFlash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($registerFlash['error'] ?? '') ?></p>
 
                 <button type="submit" class="btn btn-primary w-full">Créer mon compte</button>
                 <p class="text-center text-xs text-faint">Un code de confirmation vous sera envoyé par e-mail.</p>
