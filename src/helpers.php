@@ -2,6 +2,22 @@
 
 declare(strict_types=1);
 
+function config(): array
+{
+    static $config = null;
+
+    if ($config === null) {
+        $config = require ROOT_PATH . '/config/config.php';
+
+        // Les tests tournent sur une base dédiée et n'envoient aucun e-mail.
+        if (getenv('APP_ENV') === 'test') {
+            $config = array_replace_recursive($config, require ROOT_PATH . '/config/config.test.php');
+        }
+    }
+
+    return $config;
+}
+
 function e(mixed $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');

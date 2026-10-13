@@ -13,8 +13,7 @@ final class Database
     public static function connection(): PDO
     {
         if (self::$connection === null) {
-            $config = require ROOT_PATH . '/config/config.php';
-            $db = $config['db'];
+            $db = config()['db'];
 
             self::$connection = new PDO(
                 "mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4",

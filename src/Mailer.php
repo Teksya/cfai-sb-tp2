@@ -8,7 +8,7 @@ final class Mailer
 {
     public static function send(string $toEmail, string $toName, string $subject, string $template, array $data = []): void
     {
-        $config = require ROOT_PATH . '/config/config.php';
+        $config = config();
         $mail = $config['mail'];
         $html = render("emails/{$template}", $data + ['appUrl' => $config['app_url']]);
 
