@@ -6,6 +6,21 @@ use App\Router;
 
 require __DIR__ . '/../src/bootstrap.php';
 
+define('CSP_NONCE', base64_encode(random_bytes(16)));
+
+// jsDelivr et 'unsafe-inline' pour les styles : imposés par Tailwind, compilé dans le navigateur depuis son CDN.
+header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . CSP_NONCE . "' https://cdn.jsdelivr.net; "
+    . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; "
+    . "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+
+if (($_SERVER['HTTPS'] ?? 'off') !== 'off') {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
+
 // Toute écriture doit présenter le jeton CSRF de la session : en-tête X-CSRF-Token (JavaScript) ou champ caché csrf.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $csrf = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? requestBody()['csrf'] ?? '';
