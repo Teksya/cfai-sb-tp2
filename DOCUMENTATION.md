@@ -65,13 +65,19 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
    ];
    ```
 
-4. **Base de données** (⚠️ supprime et recrée toutes les tables) :
+4. **Base de données** : crée la base si besoin, applique les migrations puis ajoute les offres de démonstration.
 
    ```bash
-   "C:\wamp64\bin\mysql\mysql8.4.7\bin\mysql.exe" -u root --default-character-set=utf8mb4 < database/schema.sql
+   bin\migrate.bat
    ```
 
-5. **E-mails sans clé Mailjet** : si `api_key` est vide, aucun e-mail n'est envoyé ; le contenu (dont les codes de vérification) est écrit dans `C:\wamp64\logs\php_error.log`. C'est le moyen de récupérer les codes en local.
+   ```bash
+   bin\migrate.bat seed
+   ```
+
+   Voir [§ 8.1 Migrations](#81-migrations) pour `rollback` et `fresh`.
+
+5. **E-mails sans clé Mailjet** : si `api_key` est vide, aucun e-mail n'est envoyé ; le contenu (dont les codes de vérification) est écrit dans `logs/app-AAAA-MM-JJ.log`. C'est le moyen de récupérer les codes en local.
 
 6. **Tests et lint** (sans dépendance, avec le PHP de WAMP) :
 
@@ -83,9 +89,13 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
    bin\lint.bat
    ```
 
+   ```bash
+   bin\coverage.bat
+   ```
+
    Voir [§ 15.1 Tests et lint](#151-tests-et-lint).
 
-7. **Base de dev existante** : les changements de schéma se font sans `DROP` (`ALTER TABLE`, `CREATE TABLE IF NOT EXISTS`) pour ne pas perdre de données. Relancer `schema.sql` est réservé à une base qu'on peut vider.
+7. **Base existante** : `bin\migrate.bat` n'applique que les migrations manquantes, sans perte de données. Une base créée avant le jalon J1 (tables MyISAM) est à recréer avec `bin\migrate.bat fresh`.
 
 ---
 
@@ -94,16 +104,24 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
 ```
 cfai-tp2-sb-site/
 ├── AGENTS.md / CLAUDE.md        Règles pour les agents IA (CLAUDE.md importe AGENTS.md)
-├── .gitignore                   config/config.php, .env, .vscode/, .idea/
+├── .gitignore                   config/config.php, .env, .vscode/, .idea/, logs/
+├── .github/workflows/tests.yml  Intégration continue : lint + tests à chaque push
 ├── bin/
 │   ├── lint.php / lint.bat      php -l sur tous les fichiers PHP
-│   └── test.bat                 Lance tests/run.php avec le PHP de WAMP
+│   ├── migrate.php / migrate.bat Migrations : up, rollback, seed, fresh
+│   ├── test.bat                 Lance tests/run.php avec le PHP de WAMP
+│   └── coverage.bat             Tests + couverture de code (Xdebug)
 ├── config/
 │   ├── config.example.php       Modèle versionné
 │   ├── config.php               Vraie config (ignorée par git)
 │   └── config.test.php          Surcharges des tests (base game_hosting_test, pas d'e-mail)
 ├── database/
-│   └── schema.sql               Création des tables + 6 serveurs de démo
+│   ├── migrations/              001_initial_schema, 002_add_query_indexes, 003_create_audit_logs…
+│   └── seed.sql                 6 serveurs de démo (relançable sans doublon)
+├── docs/
+│   ├── adr/                     Décisions d'architecture (ADR)
+│   └── screenshots/             Captures du README
+├── logs/                        Journal applicatif, un fichier par jour (ignoré par git)
 ├── public/                      ← SEUL dossier exposé par Apache
 │   ├── .htaccess                Réécriture vers index.php
 │   ├── index.php                Front controller
@@ -115,11 +133,13 @@ cfai-tp2-sb-site/
 │   └── api.php                  API JSON sous /api
 ├── src/
 │   ├── bootstrap.php            Constantes, fuseau, autoload, helpers, session
-│   ├── helpers.php              config(), e(), url(), price(), render(), view(), json(), requestBody(), flash(), redirect()…
+│   ├── helpers.php              config(), e(), url(), price(), render(), view(), json(), requestBody(), csrfToken(), flash(), redirect()…
 │   ├── Router.php               Routeur GET/POST avec paramètres {id}
 │   ├── Database.php             Connexion PDO unique (lazy singleton)
 │   ├── Auth.php                 Session utilisateur
 │   ├── Mailer.php               Envoi Mailjet
+│   ├── Logger.php               Journal dans logs/
+│   ├── Migrator.php             Migrations et seed
 │   ├── Controllers/
 │   │   ├── PageController.php   Toutes les pages HTML
 │   │   ├── AuthController.php   Inscription, connexion, codes, mot de passe oublié
@@ -131,10 +151,13 @@ cfai-tp2-sb-site/
 │       ├── Server.php
 │       ├── Rental.php
 │       ├── VerificationCode.php
-│       └── LoginAttempt.php     Échecs de connexion (anti force brute)
+│       ├── VerificationPurpose.php Enum : register, login, reset_password
+│       ├── LoginAttempt.php     Échecs de connexion (anti force brute)
+│       └── AuditLog.php         Journal des actions sensibles
 ├── tests/
 │   ├── run.php                  Lanceur : base de test, serveur PHP intégré, résultats
 │   ├── helpers.php              Assertions, création d'utilisateur, client HTTP de test
+│   ├── coverage-request.php     Mesure de couverture côté serveur de test
 │   └── *Test.php                Tests, regroupés par sujet
 └── views/
     ├── layout.php               Gabarit commun (head, thème, header, footer, design system)
@@ -145,7 +168,7 @@ cfai-tp2-sb-site/
     ├── profile/index.php
     ├── partials/                server-card, rental-status, account-nav
     ├── emails/                  code, welcome, rental, cancellation
-    └── errors/404.php
+    └── errors/                  404, 500
 ```
 
 Namespaces : `App\` → `src/`, `App\Controllers\` → `src/Controllers/`, `App\Models\` → `src/Models/`.
@@ -179,7 +202,12 @@ sequenceDiagram
 ```
 
 1. **Apache** : `public/.htaccess` redirige toute URL qui n'est ni un fichier ni un dossier existant vers `index.php` (les assets JS sont servis directement).
-2. **`public/index.php`** : charge `src/bootstrap.php`, crée le `Router`, inclut `routes/web.php` puis `routes/api.php`, puis appelle `dispatch()`.
+2. **`public/index.php`** :
+   - charge `src/bootstrap.php` ;
+   - installe le gestionnaire d'erreurs (journal + page 500, [§ 5.7](#57-logger-et-gestion-des-erreurs)) ;
+   - envoie les en-têtes de sécurité, dont la CSP avec un nonce tiré à chaque requête ([§ 14](#14-sécurité)) ;
+   - refuse tout `POST` sans jeton CSRF valide (**403**) ;
+   - crée le `Router`, inclut `routes/web.php` puis `routes/api.php`, puis appelle `dispatch()`.
 3. **`bootstrap.php`** :
    - `ROOT_PATH` = racine du dépôt ;
    - `BASE_PATH` = sous-dossier d'installation calculé depuis `SCRIPT_NAME` (`/cfai` en local, vide à la racine — le `\` renvoyé par `dirname()` sous Windows est corrigé) — le site fonctionne donc dans n'importe quel sous-dossier ;
@@ -231,6 +259,7 @@ $router->post('/api/rentals/{id}/cancel', [RentalController::class, 'cancel']);
 | `isFormRequest(): bool` | Vrai si la requête est un formulaire classique (`application/x-www-form-urlencoded`). |
 | `requestBody(): array` | `$_POST` pour un formulaire classique, sinon `php://input` décodé en JSON ; `[]` si le corps n'est pas un objet valide. |
 | `formResponse(array $data): never` | Réponse 303 : vers `redirect` s'il est présent, sinon retour à la page d'origine (chemin interne pris dans le `Referer`, `/` à défaut) avec le message `error` ou `message` gardé en session. |
+| `csrfToken(): string` | Jeton CSRF de la session (64 caractères hexadécimaux), créé au premier appel. |
 | `flash(string $form): array` | Message flash destiné à un formulaire (clé = chemin de l'API sans `/api`, ex. `/profile/password`), ou `[]`. |
 | `redirect(string $path): never` | En-tête `Location` (avec `BASE_PATH`) puis `exit`. |
 
@@ -276,14 +305,31 @@ Classes `final` à **méthodes statiques** qui encapsulent le SQL et renvoient d
 | `User` | `find($id)`, `findByEmail($email)`, `create($name, $email, $hash)`, `markVerified($id)`, `updateName()`, `updatePassword()`, `setTwoFactor()` |
 | `Server` | `all()`, `find($id)` — chaque serveur inclut une colonne calculée **`available`** (stock restant) |
 | `Rental` | `endDate($start, $months)`, `create(...)` (renvoie `null` en rupture de stock), `forUser($userId)`, `find($id, $userId)`, `cancel($id)` — chaque location inclut les infos du serveur et une colonne calculée **`state`** |
-| `VerificationCode` | `create($userId, $purpose)`, `sentRecently($userId, $purpose)`, `verify($userId, $purpose, $code)` |
+| `VerificationCode` | `create($userId, $purpose)`, `sentRecently($userId, $purpose)`, `verify($userId, $purpose, $code)` — `$purpose` est une `VerificationPurpose` |
+| `VerificationPurpose` | Enum `Register`, `Login`, `ResetPassword` (valeurs SQL `register`, `login`, `reset_password`) ; `mail()` donne le sujet et l'introduction de l'e-mail du code |
 | `LoginAttempt` | `record($email, $ip)`, `clear($email)`, `secondsToWait($email, $ip)` — voir [§ 9.4](#94-connexion) |
+| `AuditLog` | `record($userId, $action, $details)` — voir [§ 8](#8-base-de-données) |
 
 `Server` et `Rental` définissent une constante `QUERY` (SELECT de base avec colonnes calculées) que leurs méthodes complètent par un `WHERE`. La date du jour y est passée par PHP (`date('Y-m-d')`, premier paramètre) plutôt que par `CURDATE()`, pour ne dépendre que du fuseau de PHP.
 
 ### 5.6 `Mailer`
 
 Voir [§ 11 E-mails](#11-e-mails).
+
+### 5.7 `Logger` et gestion des erreurs
+
+- `Logger::error()` / `Logger::info()` écrivent une ligne datée dans `logs/app-AAAA-MM-JJ.log` (un fichier par jour ; `logs/test-…` pour les tests). Comme en PSR-3, chaque `{clé}` du message est remplacée par la valeur du contexte :
+
+  ```php
+  Logger::error("Échec d'envoi Mailjet à {to} (HTTP {status}) : {response}", ['to' => $email, 'status' => 502, 'response' => $body]);
+  ```
+
+- Toute exception non traitée arrive dans le gestionnaire de `public/index.php` : classe, message, fichier, ligne et trace vont au journal ; le visiteur reçoit la page `errors/500` (ou `{"error": "Une erreur interne est survenue. Réessayez dans quelques instants."}` pour l'API). Les tampons de sortie sont vidés pour qu'une vue à moitié rendue ne précède pas la page d'erreur.
+- Les erreurs prévues (validation, introuvable, conflit) restent des retours anticipés `json([...], code)` : voir [ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md).
+
+### 5.8 `Migrator`
+
+Applique et annule les migrations, ajoute la démo et vide la base (développement et tests) : voir [§ 8.1](#81-migrations).
 
 ---
 
@@ -320,7 +366,8 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
 - **Formulaire sans JavaScript** : une requête `application/x-www-form-urlencoded` est acceptée sur tous les POST. La réponse est alors une **redirection 303** :
   - vers `redirect` quand la réponse JSON en contient un ;
   - sinon vers la page d'origine (chemin interne lu dans le `Referer`, `/` à défaut), le message `error` ou `message` étant gardé en session et affiché une seule fois sous le formulaire concerné. Une session expirée (`401`) ramène ainsi sur la page, qui redirige vers `/login`.
-- **Authentification** : par **cookie de session** (pas de jeton). Les routes marquées « Connecté » répondent **401** sinon.
+- **Authentification** : par **cookie de session**. Les routes marquées « Connecté » répondent **401** sinon.
+- **Jeton CSRF** : **tout `POST`** doit présenter le jeton de la session, dans l'en-tête `X-CSRF-Token` (ce que fait `app.js`, qui le lit dans `<meta name="csrf-token">`) ou dans un champ `csrf` du corps (formulaires sans JavaScript). Sinon : **403** `{"error": "Votre session a expiré. Rechargez la page puis réessayez."}`. Un client externe doit donc d'abord charger une page pour obtenir le cookie de session et le jeton.
 - **Formes de réponse** :
 
   | Clé | Signification | Effet côté front (`app.js`) |
@@ -338,10 +385,12 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
   | 201 | Ressource créée (inscription, location) |
   | 400 | Aucune vérification / réinitialisation en cours dans la session |
   | 401 | Non connecté, ou identifiants incorrects |
+  | 403 | Jeton CSRF absent ou invalide |
   | 404 | Ressource ou route introuvable |
   | 409 | Conflit : e-mail déjà utilisé, rupture de stock, location déjà inactive |
   | 422 | Données invalides (validation, code faux ou expiré, mot de passe incorrect) |
   | 429 | Trop de tentatives de connexion, ou nouveau code demandé moins d'une minute après le précédent |
+  | 500 | Erreur interne (détail dans le journal, jamais dans la réponse) |
 
 ### 7.2 Endpoints
 
@@ -417,17 +466,62 @@ Un objet `Rental` contient toutes les colonnes de `rentals`, plus `server_name`,
 
 ## 8. Base de données
 
-Base **`game_hosting`**, `utf8mb4` / `utf8mb4_unicode_ci`. Script : `database/schema.sql` (fait `DROP TABLE` puis recrée tout).
+Base **`game_hosting`**, `utf8mb4` / `utf8mb4_unicode_ci`, construite par les migrations de `database/migrations/`.
 
 Toutes les tables sont créées en **InnoDB** explicitement (`ENGINE = InnoDB`) : le `my.ini` de WAMP crée les tables en MyISAM par défaut, moteur qui ignore les transactions, les verrous de ligne et les clés étrangères (dont `ON DELETE CASCADE`).
 
-Les tests utilisent une seconde base, **`game_hosting_test`**, recréée à partir du même script avant chaque test.
+Les tests utilisent une seconde base, **`game_hosting_test`**, construite par les mêmes migrations puis vidée avant chaque test.
+
+### 8.1 Migrations
+
+Choix et limites : [ADR 0008](docs/adr/0008-migrations-sql-maison.md).
+
+| Commande | Effet |
+|---|---|
+| `bin\migrate.bat` (ou `up`) | Crée la base si besoin, puis applique dans l'ordre les migrations absentes de la table `migrations` |
+| `bin\migrate.bat seed` | Ajoute les 6 offres de démo (`INSERT IGNORE` à id fixes : relançable) |
+| `bin\migrate.bat rollback` | Exécute la section `down` de la dernière migration appliquée et la retire de `migrations` |
+| `bin\migrate.bat fresh` | ⚠️ **Supprime toutes les tables**, puis migre et ajoute la démo (poste de développement uniquement) |
+
+Format d'une migration (`database/migrations/NNN_description.sql`) :
+
+```sql
+-- migrate:up
+ALTER TABLE rentals ADD INDEX rentals_availability (server_id, status, end_date);
+
+-- migrate:down
+ALTER TABLE rentals DROP INDEX rentals_availability;
+```
+
+Règles :
+
+- une migration appliquée n'est **jamais modifiée** : on en ajoute une nouvelle ;
+- toute table est créée avec `ENGINE = InnoDB` ;
+- chaque migration a une section `down` ; un test annule toutes les migrations puis les réapplique.
+
+| Migration | Contenu |
+|---|---|
+| `001_initial_schema` | Schéma du jalon J1 (`CREATE TABLE IF NOT EXISTS` : sans effet sur une base existante) |
+| `002_add_query_indexes` | Index du stock, des locations par utilisateur et des codes |
+| `003_create_audit_logs` | Journal des actions sensibles |
+
+### 8.2 Schéma
 
 ```mermaid
 erDiagram
     users ||--o{ verification_codes : "a (ON DELETE CASCADE)"
     users ||--o{ rentals : loue
     servers ||--o{ rentals : "est loué"
+    users |o--o{ audit_logs : "trace (ON DELETE SET NULL)"
+
+    audit_logs {
+        INT id PK
+        INT user_id FK "NULL si le compte est supprimé"
+        VARCHAR action
+        VARCHAR details
+        VARCHAR ip_address
+        TIMESTAMP created_at
+    }
 
     login_attempts {
         INT id PK
@@ -481,19 +575,35 @@ erDiagram
     }
 ```
 
-### Tables
+### 8.3 Tables
 
 - **`users`** : comptes. `email` unique (190 caractères pour tenir dans un index `utf8mb4`). `email_verified_at` reste `NULL` tant que le code d'inscription n'est pas validé.
 - **`verification_codes`** : codes à 6 chiffres **hachés**, un seul code actif par couple (utilisateur, usage). Supprimés automatiquement avec l'utilisateur.
 - **`servers`** : offres du catalogue. `stock` = nombre d'exemplaires louables en même temps. `icon` = nom d'icône Material Symbols (`forest`, `shield`, `build`…).
 - **`rentals`** : locations. `status` ne connaît que `active` / `cancelled` ; l'état « terminée » est **calculé** à partir de `end_date`.
 - **`login_attempts`** : échecs de connexion, sans lien avec `users` (une adresse inconnue est freinée comme une vraie). L'e-mail saisi est stocké sous forme d'**empreinte SHA-256** (longueur fixe, aucune adresse en clair). Index sur `(email_hash, created_at)` et `(ip_address, created_at)`. Les lignes d'un compte sont effacées à sa connexion réussie.
+- **`audit_logs`** : actions sensibles, avec l'IP et la date. Actions enregistrées : `password_changed`, `password_reset`, `two_factor_enabled`, `two_factor_disabled`, `rental_cancelled` (détail : « Location n° X »). Si le compte est supprimé, `user_id` passe à `NULL` : la trace reste, anonymisée.
+- **`migrations`** : noms des migrations appliquées et date (gérée par `Migrator`).
 
-### Données de démo
+### 8.4 Index
+
+Vérifiés avec `EXPLAIN` sur les requêtes réelles :
+
+| Index | Requête servie | Effet constaté |
+|---|---|---|
+| `rentals_availability (server_id, status, end_date)` | Sous-requête `available` de `Server::QUERY` | Index couvrant (`Using index`) |
+| `rentals_user_start (user_id, start_date)` | `Rental::forUser()` triée par date | Plus de tri en mémoire (`filesort`) |
+| `verification_codes_user_purpose (user_id, purpose)` | Recherche du code d'un utilisateur pour un usage | Accès direct par les deux colonnes |
+| `login_attempts (email_hash, created_at)`, `(ip_address, created_at)` | Comptage des échecs de l'heure | — |
+| `audit_logs_user_created (user_id, created_at)` | Historique d'un utilisateur | — |
+
+MySQL supprime de lui-même l'index simple d'une clé étrangère quand un index composé commençant par la même colonne le remplace : la section `down` de la migration 002 le recrée avant de supprimer l'index composé.
+
+### 8.5 Données de démo
 
 6 serveurs : Minecraft Survie (Paris, 9,90 €), Valheim Viking (Francfort, 14,90 €), Rust Hardcore (Londres, 24,90 €), Counter-Strike 2 (Paris, 19,90 €), ARK Survival (Amsterdam, 29,90 €), Palworld Ranch (Francfort, 17,90 €). Aucun utilisateur n'est créé.
 
-### Colonnes calculées
+### 8.6 Colonnes calculées
 
 **`servers.available`** (dans `Server::QUERY`) :
 
@@ -523,12 +633,14 @@ Le `CAST ... AS SIGNED` évite une erreur MySQL de dépassement si le résultat 
 | Clé | Contenu | Rôle |
 |---|---|---|
 | `$_SESSION['user']` | `{id, name, email}` | Utilisateur connecté |
-| `$_SESSION['pending']` | `{user_id, purpose, email}` | Vérification par code en cours (`purpose` = `register`, `login` ou `reset_password`) |
+| `$_SESSION['pending']` | `{user_id, purpose, email}` | Vérification par code en cours (`purpose` = `VerificationPurpose::Register`, `Login` ou `ResetPassword`) |
+| `$_SESSION['csrf']` | Chaîne de 64 caractères | Jeton CSRF ([§ 7.1](#71-conventions)) |
+| `$_SESSION['flash']` | `{form, error \| message}` | Message d'un formulaire envoyé sans JavaScript, affiché une fois |
 
 ### 9.2 Codes de vérification (`VerificationCode`)
 
 - 6 chiffres générés par `random_int` (cryptographiquement sûr), complétés par des zéros.
-- Stockés **hachés** avec `password_hash()`, jamais en clair.
+- Stockés **hachés** avec `password_hash()` (bcrypt), jamais en clair. Argon2id n'apporterait rien ici : un code expire en 10 minutes.
 - Expiration : **10 minutes**.
 - **5 tentatives** maximum par code ; chaque échec incrémente `attempts`.
 - Créer un code supprime l'ancien du même usage.
@@ -567,15 +679,20 @@ sequenceDiagram
    - Une connexion réussie efface les échecs du compte.
    - Les durées sont calculées par MySQL (`TIMESTAMPDIFF` sur `NOW()`), une seule horloge.
 2. `POST /api/auth/login` vérifie e-mail + mot de passe (`password_verify`). Échec → échec enregistré, 401 avec message générique.
+   - Succès avec un ancien hachage (bcrypt) → le mot de passe est re-haché en **Argon2id** (`password_needs_rehash`), de façon transparente.
 3. **E-mail non vérifié** → nouveau code `register`, redirection `/verify` (l'inscription reprend).
 4. **2FA activée** → code `login` envoyé, redirection `/verify` (« Vérification en deux étapes »).
 5. Sinon → `Auth::login()`, redirection `/rentals`.
 
 ### 9.5 Double authentification
 
-Activée / désactivée depuis `/profile` via `POST /api/profile/two-factor`, avec **confirmation par mot de passe**. Une fois activée, chaque connexion exige un code envoyé par e-mail.
+Activée / désactivée depuis `/profile` via `POST /api/profile/two-factor`, avec **confirmation par mot de passe** ; chaque changement est inscrit dans `audit_logs`. Une fois activée, chaque connexion exige un code envoyé par e-mail.
 
-### 9.6 Mot de passe oublié
+### 9.6 Mots de passe
+
+Hachés en **Argon2id** (`User::PASSWORD_ALGORITHM`), plus résistant que bcrypt au cassage par carte graphique. Les comptes créés avant restent valides : leur hachage bcrypt est converti à la connexion suivante.
+
+### 9.7 Mot de passe oublié
 
 1. `POST /api/auth/forgot-password` avec l'e-mail.
    - Compte existant : code `reset_password` envoyé.
@@ -585,7 +702,7 @@ Activée / désactivée depuis `/profile` via `POST /api/profile/two-factor`, av
    - Le bouton « Renvoyer » répond aussi « Un nouveau code vous a été envoyé » sans rien envoyer.
 3. Succès : mot de passe changé, e-mail marqué vérifié (l'utilisateur a prouvé qu'il possède la boîte), redirection `/login?reset=1`.
 
-### 9.7 Déconnexion
+### 9.8 Déconnexion
 
 `POST /api/auth/logout` détruit la session et renvoie vers l'accueil (formulaire classique de l'en-tête, avec ou sans JavaScript).
 
@@ -638,10 +755,10 @@ Mailer::send($toEmail, $toName, $subject, $template, $data);
 ```
 
 1. Rend `views/emails/{template}.php` avec `render()` ; la variable `$appUrl` (depuis `config.app_url`) est ajoutée automatiquement pour construire des liens absolus.
-2. **Sans `api_key`** : aucun envoi, une ligne lisible (HTML retiré) est écrite dans le journal d'erreurs PHP.
+2. **Sans `api_key`** : aucun envoi, une ligne lisible (HTML retiré) est écrite dans `logs/app-AAAA-MM-JJ.log` (niveau `INFO`).
 3. **Avec clé** : `POST https://api.mailjet.com/v3.1/send` en cURL, authentification HTTP Basic (`api_key:api_secret`), timeout 10 s.
    - `CURLSSLOPT_NATIVE_CA` : WAMP n'ayant pas de bundle de certificats configuré, on utilise le magasin de certificats Windows.
-4. **Échec** (réseau ou HTTP ≥ 400) : l'erreur est écrite dans le journal. L'action de l'utilisateur (inscription, location…) n'est **pas** bloquée par un échec d'envoi.
+4. **Échec** (réseau ou HTTP ≥ 400) : l'erreur est écrite dans le journal (niveau `ERROR`). L'action de l'utilisateur (inscription, location…) n'est **pas** bloquée par un échec d'envoi.
 
 ### Templates
 
@@ -654,7 +771,7 @@ HTML avec **styles en ligne** (seule méthode fiable dans les clients mail), lar
 | `rental` | « Confirmation de votre location » | Nouvelle location | `name`, `serverName`, `months`, `startDate`, `endDate`, `total` |
 | `cancellation` | « Résiliation de votre location » | Résiliation | `name`, `serverName` |
 
-Les sujets et introductions des codes sont centralisés dans la constante `AuthController::CODE_MAILS`.
+Les sujets et introductions des codes sont donnés par `VerificationPurpose::mail()`.
 
 ---
 
@@ -672,14 +789,19 @@ Les sujets et introductions des codes sont centralisés dans la constante `AuthC
   <?php $flash = flash('/auth/forgot-password'); ?>
   <form data-api-form action="<?= e(url('/api/auth/forgot-password')) ?>" method="post">
       …
+      <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+      …
       <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
   </form>
   ```
 
+  Chaque formulaire `POST` porte le champ caché `csrf`.
+
 ### Layout (`views/layout.php`)
 
 - `<title>` : `{titre} · Spawnly`, favicon SVG en data URI.
-- Script en ligne **avant le rendu** : ajoute la classe `js` sur `<html>` et applique le thème (préférence `localStorage`, sinon `prefers-color-scheme`) → pas de flash de mauvais thème.
+- `<meta name="csrf-token">` : jeton CSRF lu par `app.js`.
+- Script en ligne **avant le rendu**, autorisé par le nonce de la CSP (`<script nonce="<?= e(CSP_NONCE) ?>">`) : ajoute la classe `js` sur `<html>` et applique le thème (préférence `localStorage`, sinon `prefers-color-scheme`) → pas de flash de mauvais thème.
 - Chargement des polices et de Tailwind, **design system** (voir § 13.2).
 - `<body data-base="/cfai">` : expose `BASE_PATH` au JavaScript.
 - **Header** collant (flou d'arrière-plan) : logo, lien Serveurs, bascule de thème, puis « Mon espace » + « Déconnexion » (petit formulaire POST) si connecté, sinon « Connexion » + « Inscription ».
@@ -708,7 +830,7 @@ Les sujets et introductions des codes sont centralisés dans la constante `AuthC
 | `rentals/index.php` | 3 indicateurs, tableau des locations ou état vide avec lien vers le catalogue |
 | `rentals/show.php` | Voir § 10 |
 | `profile/index.php` | Infos (nom modifiable, e-mail en lecture seule, date d'inscription), mot de passe, 2FA |
-| `errors/404.php` | Page introuvable + retour à l'accueil |
+| `errors/404.php` / `errors/500.php` | Page introuvable / erreur interne (sans aucun détail technique) + retour à l'accueil |
 
 ---
 
@@ -768,7 +890,7 @@ Script unique, piloté par des **attributs `data-*`** (pas de sélecteurs de cla
 
 | Attribut | Comportement |
 |---|---|
-| `data-api-form` | Intercepte la soumission et envoie les champs (`FormData` → objet → JSON) en POST à l'`action` du formulaire. Gère `redirect`, `message` (vide ensuite les champs mot de passe) et `error`, ainsi que les erreurs réseau. Sans JavaScript, le formulaire part en POST classique |
+| `data-api-form` | Intercepte la soumission et envoie les champs (`FormData` → objet → JSON) en POST à l'`action` du formulaire, avec l'en-tête `X-CSRF-Token`. Gère `redirect`, `message` (vide ensuite les champs mot de passe) et `error`, ainsi que les erreurs réseau. Sans JavaScript, le formulaire part en POST classique |
 | `data-confirm="…"` | Sur un formulaire `data-api-form` : demande une confirmation `window.confirm` avant l'envoi |
 | `data-form-error` / `data-form-success` | Zones d'affichage des messages (masquées par `hidden`), à l'intérieur du formulaire |
 | `data-auth-tab` / `data-auth-panel` | Onglets Connexion / Inscription : ce sont des liens (`/login`, `/register`) ; avec JavaScript, le clic bascule de panneau sans recharger et met à jour l'URL (`history.replaceState`) |
@@ -811,11 +933,14 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
 |---|---|
 | Injection SQL | **Requêtes préparées PDO** partout, préparation native (`EMULATE_PREPARES = false`). Aucune concaténation de variable dans le SQL |
 | XSS | `e()` (`htmlspecialchars`) sur toute donnée affichée ; entiers forcés par `(int)` ; dans les e-mails aussi |
-| Mots de passe | `password_hash(PASSWORD_DEFAULT)` / `password_verify` ; 8 caractères minimum (vérifié côté serveur) |
+| Mots de passe | **Argon2id** (`password_hash`), anciens hachages bcrypt convertis à la connexion ; 8 caractères minimum (vérifié côté serveur) |
 | Codes de vérification | Hachés, 10 min, 5 tentatives, usage unique, 1 envoi par minute |
 | Fixation de session | `session_regenerate_id(true)` à chaque connexion ; `session.use_strict_mode` refuse un identifiant de session inventé |
 | Vol de cookie | Cookie de session `HttpOnly`, `Secure` dès que le site est servi en HTTPS |
-| CSRF | Cookie `SameSite=Lax` (non envoyé sur les POST inter-sites). `Lax` plutôt que `Strict` : avec `Strict`, un lien reçu par e-mail (« Voir mes locations ») arriverait déconnecté. Jeton CSRF explicite prévu au jalon J2 |
+| CSRF | **Jeton CSRF** par session exigé sur tout `POST` (en-tête `X-CSRF-Token` ou champ `csrf`, comparé avec `hash_equals`), en plus du cookie `SameSite=Lax`. `Lax` plutôt que `Strict` : voir [ADR 0005](docs/adr/0005-cookie-samesite-lax.md) |
+| XSS (défense en profondeur) | **CSP** : scripts limités au site, à jsDelivr et au script en ligne portant le nonce de la requête ; ni `unsafe-inline` ni `unsafe-eval` pour les scripts |
+| Clickjacking | `X-Frame-Options: DENY` et `frame-ancestors 'none'` |
+| En-têtes HTTP | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (caméra, micro, géolocalisation, paiement désactivés), `Strict-Transport-Security` en HTTPS — voir [ADR 0006](docs/adr/0006-en-tetes-de-securite-en-php.md) |
 | Force brute sur la connexion | 5 échecs par compte ou 20 par IP sur une heure, puis délai progressif (1 min doublée à chaque échec, max 1 h) — voir [§ 9.4](#94-connexion) |
 | Survente | Stock vérifié et location insérée dans une transaction, ligne du serveur verrouillée (`FOR UPDATE`) |
 | Redirection ouverte | Le retour des formulaires sans JavaScript ne reprend du `Referer` qu'un chemin interne simple (`/mot/mot`), sinon `/` |
@@ -824,7 +949,23 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
 | Actions sensibles | Mot de passe actuel exigé pour le changer et pour (dés)activer la 2FA ; confirmation avant résiliation |
 | Secrets | `config/config.php` ignoré par git, modèle `config.example.php` versionné |
 | Exposition des fichiers | Seul `public/` est servi par Apache ; `src/`, `views/`, `config/`, `database/` sont hors de la racine web |
-| Erreurs | Aucune erreur avalée : exceptions PDO non interceptées, échecs d'e-mail journalisés |
+| Erreurs | Aucune erreur avalée : toute exception est journalisée avec sa trace dans `logs/`, le visiteur ne voit qu'une page 500 générique |
+| Traçabilité | `audit_logs` (actions sensibles), `login_attempts` (échecs de connexion), journal applicatif |
+
+### 14.1 Revue OWASP Top 10 (2021)
+
+| Catégorie | Mesures en place | Reste à faire |
+|---|---|---|
+| **A01 Contrôle d'accès** | Pages protégées par `Auth::check()`, API par `Auth::requireUser()` ; une location n'est lue ou résiliée que par son propriétaire (`Rental::find($id, $userId)` → 404) ; jeton CSRF sur tout `POST` | Rôles administrateur (jalon J6) |
+| **A02 Défaillances cryptographiques** | Argon2id pour les mots de passe, codes hachés, e-mails des échecs de connexion en SHA-256 ; cookie `Secure` et HSTS dès que le site est en HTTPS | Le WAMP local reste en HTTP |
+| **A03 Injection** | Requêtes préparées natives partout (`EMULATE_PREPARES = false`) ; `e()` sur tout affichage ; CSP à nonce | — |
+| **A04 Conception non sécurisée** | Anti-énumération des comptes ([ADR 0003](docs/adr/0003-anti-enumeration-des-comptes.md)) ; anti force brute ; stock en transaction ; résiliation confirmée | Paiement simulé (jalon J6) |
+| **A05 Mauvaise configuration** | En-têtes de sécurité ; seul `public/` est exposé ; page 500 sans détail ; secrets hors de git | `display_errors` encore actif sur le WAMP de développement (configuration production au jalon J4) |
+| **A06 Composants vulnérables** | Aucune dépendance PHP ; Tailwind en version figée (`@4.3.3`) | Script Tailwind chargé depuis un CDN (supprimé au jalon J3) |
+| **A07 Identification et authentification** | 5 échecs par compte / 20 par IP puis délai progressif ; double authentification par e-mail ; codes à usage unique, 10 min, 5 essais ; régénération de session et mode strict | Authentification TOTP (🟡, plus tard) |
+| **A08 Intégrité des logiciels et des données** | Migrations versionnées et réversibles ; CI qui lance lint et tests à chaque push | Script CDN sans empreinte SRI (supprimé au jalon J3) |
+| **A09 Journalisation et surveillance** | Journal applicatif quotidien, table d'audit, échecs de connexion conservés une heure | Supervision (`/health`, jalon J4) et purge des journaux (jalon J5) |
+| **A10 Requêtes côté serveur forgées (SSRF)** | Le serveur n'appelle qu'une URL fixe (API Mailjet) ; aucune URL fournie par l'utilisateur n'est jamais appelée | — |
 
 ---
 
@@ -857,11 +998,12 @@ La solution la plus simple qui fonctionne. Pas d'abstraction « au cas où ».
 
 - `declare(strict_types=1);` en tête de chaque fichier PHP de `src/`, `routes/`, `public/`.
 - Classes `final`, une classe par fichier, namespace `App\...` aligné sur le dossier.
-- Méthodes statiques pour les modèles, `Auth`, `Database`, `Mailer` ; contrôleurs sans constructeur.
+- Méthodes statiques pour les modèles, `Auth`, `Database`, `Mailer`, `Logger`, `Migrator` ; contrôleurs sans constructeur.
 - Types de retour partout (`?array`, `void`, `never`, `int`).
 - Entrées lues prudemment : `(string) ($data['x'] ?? '')`, puis `trim`, cast `(int)`.
 - Indentation 4 espaces, quotes simples sauf interpolation.
-- Valeurs en dur centralisées en constantes de classe (`CODE_MAILS`, `MAX_ATTEMPTS`, `QUERY`).
+- Valeurs en dur centralisées en constantes de classe (`MAX_ATTEMPTS`, `QUERY`, `PASSWORD_ALGORITHM`) ; valeurs fermées partagées en `enum` (`VerificationPurpose`).
+- Choix structurants consignés dans [`docs/adr/`](docs/adr/README.md).
 
 ### Style JS observé
 
@@ -877,14 +1019,16 @@ Sans dépendance (choix KISS validé) : un mini-lanceur en PHP pur et `php -l`.
 | Commande | Rôle |
 |---|---|
 | `bin\test.bat` | Lance `tests/run.php` avec le PHP de WAMP |
+| `bin\coverage.bat` | Même suite avec Xdebug (fourni par WAMP) en mode couverture : pourcentage de lignes exécutées par fichier de `src/`, échec sous **60 %** |
 | `bin\lint.bat` | `php -l` sur tous les fichiers PHP de `bin/`, `config/`, `public/`, `routes/`, `src/`, `tests/`, `views/` |
+| GitHub Actions | `.github/workflows/tests.yml` : lint + tests à chaque push, avec le PHP et le MySQL de l'image Ubuntu |
 
 Fonctionnement de `tests/run.php` :
 
 1. Positionne `APP_ENV=test` : `config()` charge alors `config/config.test.php` (base `game_hosting_test`, clé Mailjet vide → aucun e-mail).
 2. Démarre le serveur PHP intégré (`php -S 127.0.0.1:8765 -t public`) avec le même environnement.
 3. Charge chaque fichier `tests/*Test.php`, qui **renvoie un tableau** `'description en français' => function () { … }`.
-4. Avant **chaque** test, recrée les tables de `game_hosting_test` à partir de `database/schema.sql` (tests indépendants).
+4. Au démarrage, supprime les tables de `game_hosting_test` et applique toutes les migrations ; avant **chaque** test, vide les tables et recharge la démo (tests indépendants).
 5. Affiche `[ok]` / `[KO]` avec le message et la ligne du test fautif ; code de sortie 1 en cas d'échec.
 
 Outils de `tests/helpers.php` :
@@ -894,9 +1038,11 @@ Outils de `tests/helpers.php` :
 | `assertSame($attendu, $obtenu, $message)` / `assertTrue($condition, $message)` | Assertions (lèvent une `AssertionError`) |
 | `createUser($surcharges)` | Crée un compte vérifié, mot de passe `TEST_PASSWORD` |
 | `loggedIn($user)` | Renvoie un `Browser` connecté avec ce compte |
-| `Browser` | Client HTTP de test (cURL, cookies conservés) : `get()`, `json()` (appel JavaScript), `form()` (formulaire sans JavaScript, avec `Referer`) |
+| `Browser` | Client HTTP de test (cURL, cookies conservés) : `get()`, `json()` (appel JavaScript, avec l'en-tête `X-CSRF-Token`), `form()` (formulaire sans JavaScript, avec le champ `csrf` et un `Referer`). Le jeton est lu dans la dernière page reçue, comme dans un navigateur |
 
-Les tests unitaires appellent directement les modèles (base de test) ; les tests d'intégration passent par HTTP, comme un navigateur.
+Les tests unitaires appellent directement les modèles (base de test) ; les tests d'intégration passent par HTTP, comme un navigateur. `JourneyTest` rejoue les parcours complets : inscription → vérification → location → résiliation, mot de passe oublié, double authentification ; le code reçu par e-mail est remplacé en base par un code connu.
+
+Couverture mesurée au jalon J2 : **82,6 %** des lignes de `src/` (`Mailer` est le moins couvert : l'envoi réel à Mailjet n'est jamais exécuté en test).
 
 ### Commits
 
@@ -919,10 +1065,30 @@ feat: ajoute le formulaire de contact
 | **Saisies perdues après une erreur sans JavaScript** : seul le message est conservé (l'e-mail est à retaper) | Accepté (KISS) |
 | **Blocage d'un compte par un tiers** : 5 mauvais mots de passe sur l'adresse de quelqu'un retardent sa connexion | Accepté : le blocage est temporaire (délai), jamais définitif |
 | **`login_attempts` grossit** : les échecs anciens ne sont pas purgés | Reporté au jalon J5 (purge planifiée) |
-| **Pas de jeton CSRF explicite** : la protection repose sur `SameSite=Lax` | Reporté au jalon J2 |
-| **Lint limité à la syntaxe** : pas d'analyse statique (PHPStan) ni de style (PSR-12) | Choix : aucune dépendance |
+| **Lint limité à la syntaxe** : pas d'analyse statique (PHPStan) ni de style (PSR-12) | Choix : aucune dépendance ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) |
+| **CSP assouplie pour les styles** (`'unsafe-inline'`) et script Tailwind chargé depuis jsDelivr, sans empreinte SRI | Reporté au jalon J3 (CSS généré à l'avance) |
+| **Fichiers statiques sans en-têtes de sécurité** (`app.js`, `home.js` servis directement par Apache) | Accepté : ce ne sont pas des documents HTML |
+| **Erreurs PHP affichées sur le WAMP de développement** (`display_errors`) | Reporté au jalon J4 (configuration dev / prod) |
+| **Migrations non transactionnelles** : MySQL valide chaque `CREATE` / `ALTER` immédiatement | Accepté : migrations courtes, section `down` ([ADR 0008](docs/adr/0008-migrations-sql-maison.md)) |
+| **Journal d'audit non consultable dans l'interface** | Reporté au jalon J6 (back-office) |
+| **Sauvegardes de la base non scriptées** | Reporté au jalon J4 |
 | **API publique non versionnée ni paginée** (`/api/me`, `/api/servers*`, `/api/rentals*`) | Reporté au jalon J3 |
 | **Paiement fictif** : la location est confirmée immédiatement ; l'adresse de connexion est simulée (`*.spawnly.test`) | Reporté au jalon J6 (paiement et provisioning simulés) |
+
+### Corrigé au jalon J2 (socle qualité)
+
+| Ancienne limite | Correction |
+|---|---|
+| `schema.sql` supprimait toutes les tables | Migrations versionnées et réversibles, seed séparé ([§ 8.1](#81-migrations)) |
+| Index limités aux clés étrangères | Index alignés sur les requêtes, vérifiés avec `EXPLAIN` ([§ 8.4](#84-index)) |
+| CSRF protégé par `SameSite=Lax` seulement | Jeton CSRF exigé sur tout `POST` ([§ 7.1](#71-conventions)) |
+| Mots de passe en bcrypt | Argon2id, conversion à la connexion ([§ 9.6](#96-mots-de-passe)) |
+| Aucun en-tête de sécurité | CSP à nonce et en-têtes HTTP ([§ 14](#14-sécurité)) |
+| Erreur PHP affichée au visiteur, `error_log` dispersés | Journal `logs/` et page 500 générique ([§ 5.7](#57-logger-et-gestion-des-erreurs)) |
+| L'accueil plantait avec un catalogue vide (`min()` sur une liste vide) | Corrigé ; le prix « dès » est masqué |
+| Pas de trace des actions sensibles | Table `audit_logs` |
+| Chaînes `register` / `login` / `reset_password` répétées | Enum `VerificationPurpose` |
+| Parcours complets non testés, couverture inconnue | `JourneyTest`, `bin\coverage.bat` (82,6 %), CI GitHub Actions |
 
 ### Corrigé au jalon J1 (robustesse)
 

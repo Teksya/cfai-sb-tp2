@@ -64,13 +64,17 @@ Trois maisons représentent trois serveurs. La fête passe de l'une à l'autre t
 
 Il te faut [WampServer](https://www.wampserver.com/) avec PHP 8.3 et MySQL 8.4.
 
-1. Crée la base et les offres de démo :
+1. Copie `config/config.example.php` en `config/config.php`, puis renseigne la base et, si tu veux de vrais e-mails, les clés Mailjet.
+2. Crée la base et ses tables, puis ajoute les offres de démo :
 
 ```bash
-"C:\wamp64\bin\mysql\mysql8.4.7\bin\mysql.exe" -u root --default-character-set=utf8mb4 < database/schema.sql
+bin\migrate.bat
 ```
 
-2. Copie `config/config.example.php` en `config/config.php`, puis renseigne la base et, si tu veux de vrais e-mails, les clés Mailjet.
+```bash
+bin\migrate.bat seed
+```
+
 3. Rends le dossier `public/` accessible dans `www` avec un lien (PowerShell) :
 
 ```powershell
@@ -79,7 +83,7 @@ New-Item -ItemType Junction -Path C:\wamp64\www\cfai -Target "$PWD\public"
 
 4. Ouvre http://localhost/cfai/.
 
-> ⚠️ `schema.sql` supprime et recrée les tables : ne le relance pas sur une base que tu veux garder.
+> 🗃️ `bin\migrate.bat` n'applique que les migrations manquantes : tu peux le relancer après chaque `git pull` sans perdre tes données. `bin\migrate.bat fresh`, lui, **supprime toutes les tables** avant de tout recréer.
 
 | Réglage dans `config/config.php` | Rôle |
 | --- | --- |
@@ -88,21 +92,25 @@ New-Item -ItemType Junction -Path C:\wamp64\www\cfai -Target "$PWD\public"
 | `mail.api_key`, `mail.api_secret` | Clés de l'API Mailjet (offre gratuite) |
 | `mail.from_email`, `mail.from_name` | Expéditeur, sur un domaine validé dans Mailjet |
 
-> 📬 Sans clé Mailjet, aucun e-mail ne part : son contenu, code compris, est écrit dans `C:\wamp64\logs\php_error.log`. C'est pratique pour tester en local.
+> 📬 Sans clé Mailjet, aucun e-mail ne part : son contenu, code compris, est écrit dans `logs/app-AAAA-MM-JJ.log`. C'est pratique pour tester en local. Les erreurs du site arrivent dans le même fichier.
 
 ### 🧪 Tests et lint
 
-Aucune dépendance à installer : les deux scripts utilisent le PHP de WAMP.
+Aucune dépendance à installer : les scripts utilisent le PHP de WAMP (et son Xdebug pour la couverture).
 
 ```bash
 bin\test.bat
 ```
 
 ```bash
+bin\coverage.bat
+```
+
+```bash
 bin\lint.bat
 ```
 
-Les tests recréent une base dédiée, `game_hosting_test`, avant chaque test et lancent le serveur PHP intégré sur `127.0.0.1:8765` : ta base `game_hosting` n'est jamais touchée et aucun e-mail ne part.
+Les tests utilisent une base dédiée, `game_hosting_test`, vidée avant chaque test, et le serveur PHP intégré sur `127.0.0.1:8765` : ta base `game_hosting` n'est jamais touchée et aucun e-mail ne part. Les mêmes tests tournent sur GitHub Actions à chaque push.
 
 ### 🌐 Ouvrir le site au réseau local
 
@@ -124,9 +132,12 @@ phpMyAdmin et le reste de `www` restent accessibles uniquement en local.
 4. **Sécurité** :
    - requêtes SQL préparées (PDO) ;
    - affichage échappé avec `e()` ;
-   - mots de passe et codes hachés avec `password_hash` ;
+   - mots de passe hachés en Argon2id, codes hachés ;
+   - jeton CSRF exigé sur toutes les requêtes `POST` ;
+   - en-têtes de sécurité, dont une politique de contenu (CSP) qui bloque tout script non prévu ;
    - identifiant de session régénéré à la connexion ;
    - cookie `HttpOnly` et `SameSite=Lax`, `Secure` dès que le site est en HTTPS ;
+   - actions sensibles (mot de passe, double authentification, résiliation) inscrites dans une table d'audit ;
    - connexion freinée après 5 échecs sur un compte ou 20 depuis une même IP ;
    - stock vérifié et location créée dans une même transaction, avec verrou sur le serveur ;
    - une location n'est visible que par son propriétaire.
@@ -158,14 +169,20 @@ phpMyAdmin et le reste de `www` restent accessibles uniquement en local.
 │   ├── Database.php        Connexion PDO
 │   ├── Auth.php            Session de l'utilisateur
 │   ├── Mailer.php          Envoi des e-mails (Mailjet)
-│   ├── helpers.php         e(), url(), price(), view(), json()…
+│   ├── Logger.php          Journal dans logs/
+│   ├── Migrator.php        Migrations de la base
+│   ├── helpers.php         e(), url(), price(), view(), json(), csrfToken()…
 │   ├── Controllers/        Pages, compte, profil, serveurs, locations
-│   └── Models/             User, Server, Rental, VerificationCode, LoginAttempt
-├── views/                  Templates PHP : pages, partials, e-mails
+│   └── Models/             User, Server, Rental, VerificationCode, LoginAttempt, AuditLog
+├── views/                  Templates PHP : pages, partials, e-mails, erreurs 404 et 500
 ├── config/                 config.example.php (config.php est ignoré par git), config.test.php
-├── database/schema.sql     Tables et offres de démo
+├── database/
+│   ├── migrations/         Évolutions du schéma, une par fichier (up / down)
+│   └── seed.sql            Offres de démo
 ├── tests/                  Tests lancés par run.php sur la base game_hosting_test
-├── bin/                    test.bat et lint.bat
+├── bin/                    migrate.bat, test.bat, coverage.bat et lint.bat
+├── logs/                   Journal du site, un fichier par jour (ignoré par git)
+├── docs/adr/               Décisions d'architecture
 └── docs/screenshots/       Captures du README
 ```
 

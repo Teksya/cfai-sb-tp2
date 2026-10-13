@@ -36,11 +36,11 @@ Cette feuille de route part donc de **votre code réel**, pas d'une hypothèse. 
 
 Une tâche n'est cochée que si :
 
-- [ ] 🔴 Le code passe `php -l`, **PHPStan niveau 6+** et **PHP_CodeSniffer (PSR-12)** sans erreur (outils **sous accord tuteur**).
-- [ ] 🔴 Tout correctif de la section §1 est couvert par un **test** (nominal + erreur).
-- [ ] 🟠 La ligne correspondante de **`DOCUMENTATION.md`** (§7 API, §8 BDD, §16 Limites) est mise à jour dans la même itération.
-- [ ] 🟠 Aucun secret (config BDD, clés Mailjet) n'est présent dans un fichier versionné.
-- [ ] 🟠 Les messages utilisateur restent **en français**, le code et les colonnes **en anglais** (votre règle §15).
+- [ ] 🔴 Le code passe `php -l`, **PHPStan niveau 6+** et **PHP_CodeSniffer (PSR-12)** sans erreur (outils **sous accord tuteur**). — `php -l` ✅ ; PHPStan et PHP_CodeSniffer écartés (choix zéro dépendance, [ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
+- [x] 🔴 Tout correctif de la section §1 est couvert par un **test** (nominal + erreur). — ✅ J1
+- [x] 🟠 La ligne correspondante de **`DOCUMENTATION.md`** (§7 API, §8 BDD, §16 Limites) est mise à jour dans la même itération. — ✅ à chaque jalon
+- [x] 🟠 Aucun secret (config BDD, clés Mailjet) n'est présent dans un fichier versionné. — ✅ (`config/config.php` ignoré ; `config/config.test.php` ne contient aucun secret)
+- [x] 🟠 Les messages utilisateur restent **en français**, le code et les colonnes **en anglais** (votre règle §15). — ✅
 
 ---
 
@@ -69,14 +69,14 @@ Chaque ligne ci-dessous correspond à une limite que **vous avez vous-même iden
 
 Vos bases sont bonnes (PDO préparé, `e()` partout, 2FA, anti-énumération). Voici ce qu'il manque à un site exposé à Internet ; tout se teste **en local contre `http://localhost/cfai`**, sans hébergement.
 
-- [ ] 🔴 **[simple] — Jeton CSRF explicite.** Aujourd'hui la protection repose uniquement sur `SameSite=Lax` + JSON. Ajoutez un jeton de session (`csrf`), vérifié sur **tous** les POST (`/api/*`), et incluez-le dans l'en-tête `X-CSRF-Token` envoyé par `app.js`.
-- [ ] 🔴 **[simple] — Durcir le hachage.** Passer à **Argon2id** (`PASSWORD_ARGON2ID`) avec `password_needs_rehash()` à la connexion ; conserver la compatibilité des hachages existants.
-- [ ] 🔴 **[moyen] — En-têtes de sécurité HTTP** dans `public/.htaccess` (testables sur l'Apache de WAMP) : `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`. **Attention :** une CSP stricte suppose de sortir du CDN Tailwind (§7). `Strict-Transport-Security` n'a de sens que derrière HTTPS : préparez-le en commentaire et documentez-le pour une future mise en ligne.
-- [ ] 🟠 **[simple] — Webhook Mailjet authentifié.** Si vous consommez les événements de l'API Mailjet, vérifier la signature/le secret pour éviter des événements forgés.
-- [ ] 🟠 **[simple] — Revue OWASP Top 10** formalisée : pour chacune des 10 catégories, indiquer la mesure en place dans Spawnly (excellent complément à votre §14 Sécurité).
-- [ ] 🟠 **[simple] — Message d'erreur 500 générique** côté utilisateur (page dédiée) ; détails uniquement dans les logs.
-- [ ] 🟡 **[moyen] — 2FA TOTP en complément de l'e-mail** (authenticator), plus robuste et plus professionnel ; l'e-mail peut rester en secours.
-- [ ] 🟡 **[simple] — Journalisation des actions sensibles** (changement de mot de passe, changement d'e-mail, activation 2FA, résiliation) dans une table d'audit.
+- [x] 🔴 **[simple] — Jeton CSRF explicite.** Aujourd'hui la protection repose uniquement sur `SameSite=Lax` + JSON. Ajoutez un jeton de session (`csrf`), vérifié sur **tous** les POST (`/api/*`), et incluez-le dans l'en-tête `X-CSRF-Token` envoyé par `app.js`. — ✅ J2
+- [x] 🔴 **[simple] — Durcir le hachage.** Passer à **Argon2id** (`PASSWORD_ARGON2ID`) avec `password_needs_rehash()` à la connexion ; conserver la compatibilité des hachages existants. — ✅ J2 (anciens hachages convertis à la connexion)
+- [x] 🔴 **[moyen] — En-têtes de sécurité HTTP** dans `public/.htaccess` (testables sur l'Apache de WAMP) : `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`. **Attention :** une CSP stricte suppose de sortir du CDN Tailwind (§7). `Strict-Transport-Security` n'a de sens que derrière HTTPS : préparez-le en commentaire et documentez-le pour une future mise en ligne. — ✅ J2, envoyés par PHP plutôt que `.htaccess` ([ADR 0006](docs/adr/0006-en-tetes-de-securite-en-php.md)) ; styles en `unsafe-inline` jusqu'au J3
+- [x] 🟠 **[simple] — Webhook Mailjet authentifié.** Si vous consommez les événements de l'API Mailjet, vérifier la signature/le secret pour éviter des événements forgés. — sans objet : le site ne consomme aucun webhook Mailjet
+- [x] 🟠 **[simple] — Revue OWASP Top 10** formalisée : pour chacune des 10 catégories, indiquer la mesure en place dans Spawnly (excellent complément à votre §14 Sécurité). — ✅ J2 (`DOCUMENTATION.md` § 14.1)
+- [x] 🟠 **[simple] — Message d'erreur 500 générique** côté utilisateur (page dédiée) ; détails uniquement dans les logs. — ✅ J2
+- [ ] 🟡 **[moyen] — 2FA TOTP en complément de l'e-mail** (authenticator), plus robuste et plus professionnel ; l'e-mail peut rester en secours. — ↪ plus tard (🟡)
+- [x] 🟡 **[simple] — Journalisation des actions sensibles** (changement de mot de passe, changement d'e-mail, activation 2FA, résiliation) dans une table d'audit. — ✅ J2 (table `audit_logs`)
 
 **Critère d'acceptation :** un scan OWASP ZAP (baseline, lançable en local contre `http://localhost/cfai`) ne remonte aucune vulnérabilité haute ; l'en-tête CSP est actif sans casser l'interface.
 
@@ -84,12 +84,12 @@ Vos bases sont bonnes (PDO préparé, `e()` partout, 2FA, anti-énumération). V
 
 ## 3. Base de données & intégrité 🔴
 
-- [ ] 🔴 **[complexe] — Migrations versionnées.** `database/schema.sql` fait un `DROP TABLE` destructeur : remplacez-le (ou complétez-le) par des migrations incrémentales et réversibles (Phinx **sous accord tuteur**, ou runner maison documenté). Le `DROP` reste réservé au poste de développement.
-- [ ] 🔴 **[simple] — Jeu de données de démonstration (seed) séparé du schéma** (vous l'avez aujourd'hui mélangé aux tables).
-- [ ] 🟠 **[simple] — Index** sur les colonnes de jointure/filtre (`rentals.user_id`, `rentals.server_id`, `rentals.status`, `rentals.end_date`, `verification_codes.user_id`) et vérification des plans via `EXPLAIN`.
-- [ ] 🟠 **[simple] — Sauvegardes automatiques** (dump quotidien, rétention) + **procédure de restauration testée**.
-- [ ] 🟠 **[simple] — Suppression utilisateur maîtrisée.** `ON DELETE CASCADE` sur `verification_codes` est bien ; définissez explicitement le sort des `rentals` (conservation de l'historique de location vs effacement). Voir §8 RGPD.
-- [ ] 🟡 **[simple] — Purge planifiée** des codes expirés et des comptes non vérifiés anciens (script `.bat` lancé par le **Planificateur de tâches Windows**, équivalent du `cron`), pour ne pas laisser croître `verification_codes`.
+- [x] 🔴 **[complexe] — Migrations versionnées.** `database/schema.sql` fait un `DROP TABLE` destructeur : remplacez-le (ou complétez-le) par des migrations incrémentales et réversibles (Phinx **sous accord tuteur**, ou runner maison documenté). Le `DROP` reste réservé au poste de développement. — ✅ J2 (runner maison `bin\migrate.bat`, [ADR 0008](docs/adr/0008-migrations-sql-maison.md))
+- [x] 🔴 **[simple] — Jeu de données de démonstration (seed) séparé du schéma** (vous l'avez aujourd'hui mélangé aux tables). — ✅ J2 (`database/seed.sql`)
+- [x] 🟠 **[simple] — Index** sur les colonnes de jointure/filtre (`rentals.user_id`, `rentals.server_id`, `rentals.status`, `rentals.end_date`, `verification_codes.user_id`) et vérification des plans via `EXPLAIN`. — ✅ J2 (vérifiés avec `EXPLAIN`, `DOCUMENTATION.md` § 8.4)
+- [ ] 🟠 **[simple] — Sauvegardes automatiques** (dump quotidien, rétention) + **procédure de restauration testée**. — ↪ J4 (même tâche que § 9)
+- [ ] 🟠 **[simple] — Suppression utilisateur maîtrisée.** `ON DELETE CASCADE` sur `verification_codes` est bien ; définissez explicitement le sort des `rentals` (conservation de l'historique de location vs effacement). Voir §8 RGPD. — ↪ J5 (§ 8) ; `audit_logs` déjà en `ON DELETE SET NULL`
+- [ ] 🟡 **[simple] — Purge planifiée** des codes expirés et des comptes non vérifiés anciens (script `.bat` lancé par le **Planificateur de tâches Windows**, équivalent du `cron`), pour ne pas laisser croître `verification_codes`. — ↪ J5
 
 **Critère d'acceptation :** une base existante peut être mise à jour par migration, sans perte de données (le `DROP` restant réservé au poste de développement local), et la restauration est démontrée.
 
@@ -99,13 +99,13 @@ Vos bases sont bonnes (PDO préparé, `e()` partout, 2FA, anti-énumération). V
 
 Votre règle KISS est saine : ne complexifiez pas, mais clarifiez.
 
-- [ ] 🟠 **[simple] — PHPStan (level 6) + PHP_CodeSniffer (PSR-12)**, configurés et documentés, exécutables via un script unique (`composer lint` **sous accord tuteur**, sinon scripts `.bat`/Makefile).
-- [ ] 🟠 **[simple] — Journalisation PSR-3** (Monolog **sous accord tuteur** ou logger maison conforme) en remplacement des `error_log` dispersés, avec niveaux et contexte structuré.
-- [ ] 🟠 **[simple] — Gestion d'erreurs unifiée** : exceptions typées (`ValidationException`, `NotFoundException`, `ConflictException`), mapping vers les codes HTTP déjà en place (400/404/409/422).
-- [ ] 🟠 **[simple] — Objets de transfert typés** pour les entrées (au lieu de `(string) ($data['x'] ?? '')` répété partout), sans introduire d'ORM.
-- [ ] 🟡 **[simple] — Enums PHP 8.1+** pour `purpose` (`register|login|reset_password`) et `status` (`active|cancelled`), pour supprimer les chaînes magiques.
-- [ ] 🟡 **[simple] — ADR (Architecture Decision Records)** : formaliser les choix déjà commentés (« pourquoi pas de framework », « pourquoi pas d'ORM », « pourquoi le faux `pending` ») — très valorisant en dossier de projet.
-- [ ] 🟡 **[moyen] — (Optionnel, à évaluer) Migration vers Composer** pour l'autoload PSR-4 et les dépendances de développement. **Sous accord tuteur** : à ne faire que si le gain est démontré, au regard de votre règle KISS.
+- [ ] 🟠 **[simple] — PHPStan (level 6) + PHP_CodeSniffer (PSR-12)**, configurés et documentés, exécutables via un script unique (`composer lint` **sous accord tuteur**, sinon scripts `.bat`/Makefile). — écarté (choix zéro dépendance, [ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) ; `bin\lint.bat` vérifie la syntaxe
+- [x] 🟠 **[simple] — Journalisation PSR-3** (Monolog **sous accord tuteur** ou logger maison conforme) en remplacement des `error_log` dispersés, avec niveaux et contexte structuré. — ✅ J2 (`App\Logger`, interpolation `{clé}` comme PSR-3, sans paquet)
+- [x] 🟠 **[simple] — Gestion d'erreurs unifiée** : exceptions typées (`ValidationException`, `NotFoundException`, `ConflictException`), mapping vers les codes HTTP déjà en place (400/404/409/422). — ✅ J2 : gestionnaire unique + page 500 ; exceptions typées écartées ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
+- [ ] 🟠 **[simple] — Objets de transfert typés** pour les entrées (au lieu de `(string) ($data['x'] ?? '')` répété partout), sans introduire d'ORM. — écarté ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
+- [x] 🟡 **[simple] — Enums PHP 8.1+** pour `purpose` (`register|login|reset_password`) et `status` (`active|cancelled`), pour supprimer les chaînes magiques. — ✅ J2 pour `purpose` (`VerificationPurpose`) ; `status` reste une valeur SQL calculée ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
+- [x] 🟡 **[simple] — ADR (Architecture Decision Records)** : formaliser les choix déjà commentés (« pourquoi pas de framework », « pourquoi pas d'ORM », « pourquoi le faux `pending` ») — très valorisant en dossier de projet. — ✅ J2 (`docs/adr/`, 8 décisions)
+- [ ] 🟡 **[moyen] — (Optionnel, à évaluer) Migration vers Composer** pour l'autoload PSR-4 et les dépendances de développement. **Sous accord tuteur** : à ne faire que si le gain est démontré, au regard de votre règle KISS. — écarté ([ADR 0001](docs/adr/0001-php-natif-sans-framework.md), [ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
 
 ---
 
@@ -126,12 +126,12 @@ Votre règle KISS est saine : ne complexifiez pas, mais clarifiez.
 
 C'est le principal écart restant avec une pratique professionnelle (votre §16 le reconnaît).
 
-- [ ] 🟠 **[moyen] — PHPUnit** (**sous accord tuteur**) : premiers tests unitaires sur la logique métier — calcul `total_price`, `end_date` (§1.2), `available` (§1.1), résiliation, hachage des codes.
-- [ ] 🟠 **[moyen] — Tests d'intégration** des parcours : inscription → `/verify` → location → résiliation ; mot de passe oublié ; 2FA.
+- [x] 🟠 **[moyen] — PHPUnit** (**sous accord tuteur**) : premiers tests unitaires sur la logique métier — calcul `total_price`, `end_date` (§1.2), `available` (§1.1), résiliation, hachage des codes. — ✅ J2 avec un lanceur maison à la place de PHPUnit ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
+- [x] 🟠 **[moyen] — Tests d'intégration** des parcours : inscription → `/verify` → location → résiliation ; mot de passe oublié ; 2FA. — ✅ J2 (`tests/JourneyTest.php`)
 - [x] 🟠 **[simple] — Base de test isolée** (base dédiée ou SQLite en mémoire) avec rollback entre tests.
-- [ ] 🟠 **[simple] — Couverture de code** mesurée, seuil réaliste sur le cœur métier (ex. 60 %). Optionnel : CI GitHub Actions (runners hébergés — **rien à installer en local**, pas de Docker) affichant le taux.
-- [ ] 🟡 **[complexe] — Tests de bout en bout** (Playwright **sous accord tuteur**) : parcours de location, bascule de thème, navigation clavier.
-- [ ] 🟡 **[simple] — Fixtures** pour générer utilisateurs/serveurs/locations de test.
+- [x] 🟠 **[simple] — Couverture de code** mesurée, seuil réaliste sur le cœur métier (ex. 60 %). Optionnel : CI GitHub Actions (runners hébergés — **rien à installer en local**, pas de Docker) affichant le taux. — ✅ J2 : 82,6 % de `src/`, seuil 60 % (`bin\coverage.bat`) ; CI GitHub Actions
+- [ ] 🟡 **[complexe] — Tests de bout en bout** (Playwright **sous accord tuteur**) : parcours de location, bascule de thème, navigation clavier. — écarté (dépendance) ; les parcours sont rejoués par HTTP dans `JourneyTest`
+- [x] 🟡 **[simple] — Fixtures** pour générer utilisateurs/serveurs/locations de test. — ✅ J2 (`createUser()`, `loggedIn()`, `knownCode()`)
 
 **Critère d'acceptation :** une commande unique lance toute la suite ; une régression sur le calcul de prix, le stock ou l'auth fait échouer l'intégration continue.
 
@@ -173,12 +173,12 @@ Tout site professionnel qui collecte des données personnelles doit s'y conforme
 
 - [ ] 🟠 **[simple] — Configuration par environnement.** Distinguez `config/config.dev.php` (erreurs affichées) de `config/config.prod.php` (erreurs masquées, logs uniquement, **mode « production » simulé**), sélectionnée par une variable. Les deux tournent sur le même WAMP.
 - [ ] 🟠 **[simple] — Endpoint `GET /health`** (hors `/api`) qui vérifie la connexion PDO et l'API Mailjet, et renvoie un statut simple. Testable en local ; c'est le point d'entrée de toute supervision future.
-- [ ] 🟠 **[simple] — Journalisation structurée et rotation.** Écrivez les logs dans `logs/app.log` (au lieu du `php_error.log` de WAMP) avec niveaux et dates, et prévoyez une rotation simple (fichier par jour).
+- [x] 🟠 **[simple] — Journalisation structurée et rotation.** Écrivez les logs dans `logs/app.log` (au lieu du `php_error.log` de WAMP) avec niveaux et dates, et prévoyez une rotation simple (fichier par jour). — ✅ J2 (`logs/app-AAAA-MM-JJ.log`)
 - [ ] 🟠 **[simple] — Sauvegardes locales scriptées.** Script `.bat` lançant `mysqldump` (inclus dans WAMP) vers `backups/`, avec rétention de N jours, lancé par le **Planificateur de tâches Windows** ; **procédure de restauration testée**.
 - [ ] 🟠 **[simple] — Préparation HTTPS.** Documentez la marche à suivre pour activer HTTPS (cookie `Secure`, HSTS, redirection HTTP→HTTPS) **sans l'appliquer en local** : le code doit être prêt, l'activation restant un choix d'hébergement futur.
 - [ ] 🟡 **[simple] — Checklist de mise en ligne** (documentation) : prérequis, configuration, import du schéma, variables de config, vérifications, **rollback manuel**. C'est le substitut local au « déploiement automatisé ».
 - [ ] 🟡 **[simple] — Plan de reprise (documentaire)** : RTO/RPO visés, procédure d'incident, contact.
-- [ ] 🟡 **[simple] — CI légère (optionnel).** GitHub Actions (runners hébergés) pour lint + tests à chaque `push` : **aucune installation locale requise**, donc compatible avec le cadre TP.
+- [x] 🟡 **[simple] — CI légère (optionnel).** GitHub Actions (runners hébergés) pour lint + tests à chaque `push` : **aucune installation locale requise**, donc compatible avec le cadre TP. — ✅ J2 (`.github/workflows/tests.yml`)
 
 **Critère d'acceptation :** le site se réinstalle sur un WAMP vierge en suivant uniquement la checklist documentée, la sauvegarde/restauration fonctionne, et le code est prêt pour HTTPS sans modification ultérieure.
 
