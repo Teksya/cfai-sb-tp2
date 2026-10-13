@@ -38,7 +38,7 @@ final class AuthController
             json(['error' => 'Cet email est déjà utilisé.'], 409);
         }
 
-        $userId = User::create($name, $email, password_hash($password, PASSWORD_DEFAULT));
+        $userId = User::create($name, $email, password_hash($password, User::PASSWORD_ALGORITHM));
         $this->startVerification(['id' => $userId, 'name' => $name, 'email' => $email], 'register');
 
         json(['redirect' => '/verify'], 201);
@@ -65,6 +65,10 @@ final class AuthController
         }
 
         LoginAttempt::clear($email);
+
+        if (password_needs_rehash($user['password_hash'], User::PASSWORD_ALGORITHM)) {
+            User::updatePassword($user['id'], password_hash($password, User::PASSWORD_ALGORITHM));
+        }
 
         if ($user['email_verified_at'] === null) {
             $this->startVerification($user, 'register');
@@ -166,7 +170,7 @@ final class AuthController
         }
 
         unset($_SESSION['pending']);
-        User::updatePassword($pending['user_id'], password_hash($password, PASSWORD_DEFAULT));
+        User::updatePassword($pending['user_id'], password_hash($password, User::PASSWORD_ALGORITHM));
         User::markVerified($pending['user_id']);
 
         json(['redirect' => '/login?reset=1']);

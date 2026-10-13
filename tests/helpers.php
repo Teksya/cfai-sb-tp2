@@ -37,7 +37,7 @@ function failureLocation(Throwable $exception): string
 function createUser(array $overrides = []): array
 {
     static $passwordHash = null;
-    $passwordHash ??= password_hash(TEST_PASSWORD, PASSWORD_DEFAULT);
+    $passwordHash ??= password_hash(TEST_PASSWORD, User::PASSWORD_ALGORITHM);
 
     $id = User::create($overrides['name'] ?? 'Testeur', $overrides['email'] ?? 'testeur' . random_int(1, PHP_INT_MAX) . '@example.test', $passwordHash);
     User::markVerified($id);

@@ -38,7 +38,7 @@ final class ProfileController
             json(['error' => 'Le nouveau mot de passe doit faire 8 caractères minimum.'], 422);
         }
 
-        User::updatePassword($user['id'], password_hash($password, PASSWORD_DEFAULT));
+        User::updatePassword($user['id'], password_hash($password, User::PASSWORD_ALGORITHM));
 
         json(['message' => 'Mot de passe modifié.']);
     }

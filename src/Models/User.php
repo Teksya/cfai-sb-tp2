@@ -8,6 +8,9 @@ use App\Database;
 
 final class User
 {
+    // Argon2id résiste mieux que bcrypt au cassage par carte graphique ; les anciens hachages sont convertis à la connexion.
+    public const PASSWORD_ALGORITHM = PASSWORD_ARGON2ID;
+
     public static function find(int $id): ?array
     {
         $statement = Database::connection()->prepare('SELECT * FROM users WHERE id = ?');
