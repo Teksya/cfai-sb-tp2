@@ -27,15 +27,27 @@ final class Rental
         return $end->setDate((int) $end->format('Y'), (int) $end->format('m'), min((int) $start->format('d'), (int) $end->format('t')));
     }
 
-    public static function create(int $serverId, int $userId, string $startDate, string $endDate, float $totalPrice): int
+    // Renvoie null quand le serveur n'a plus d'exemplaire disponible.
+    public static function create(int $serverId, int $userId, string $startDate, string $endDate, float $totalPrice): ?int
     {
         $pdo = Database::connection();
-        $statement = $pdo->prepare(
-            'INSERT INTO rentals (server_id, user_id, start_date, end_date, total_price) VALUES (?, ?, ?, ?, ?)'
-        );
-        $statement->execute([$serverId, $userId, $startDate, $endDate, $totalPrice]);
+        $pdo->beginTransaction();
 
-        return (int) $pdo->lastInsertId();
+        // Verrou sur la ligne du serveur : deux locations simultanées du dernier exemplaire passent l'une après l'autre.
+        $pdo->prepare('SELECT id FROM servers WHERE id = ? FOR UPDATE')->execute([$serverId]);
+
+        if (Server::find($serverId)['available'] < 1) {
+            $pdo->rollBack();
+            return null;
+        }
+
+        $pdo->prepare(
+            'INSERT INTO rentals (server_id, user_id, start_date, end_date, total_price) VALUES (?, ?, ?, ?, ?)'
+        )->execute([$serverId, $userId, $startDate, $endDate, $totalPrice]);
+        $rentalId = (int) $pdo->lastInsertId();
+        $pdo->commit();
+
+        return $rentalId;
     }
 
     public static function forUser(int $userId): array

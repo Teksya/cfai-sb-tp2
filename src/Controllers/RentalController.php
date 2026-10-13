@@ -67,15 +67,15 @@ final class RentalController
             json(['error' => 'Serveur introuvable.'], 404);
         }
 
-        if ($server['available'] < 1) {
-            json(['error' => 'Cette offre est en rupture de stock.'], 409);
-        }
-
         $start = new DateTimeImmutable('today');
         $end = Rental::endDate($start, $months);
         $total = round((float) $server['price_per_month'] * $months, 2);
 
         $rentalId = Rental::create($serverId, $user['id'], $start->format('Y-m-d'), $end->format('Y-m-d'), $total);
+
+        if ($rentalId === null) {
+            json(['error' => 'Cette offre est en rupture de stock.'], 409);
+        }
 
         Mailer::send($user['email'], $user['name'], 'Confirmation de votre location', 'rental', [
             'name' => $user['name'],
