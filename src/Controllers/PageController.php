@@ -8,6 +8,7 @@ use App\Auth;
 use App\Models\Rental;
 use App\Models\Server;
 use App\Models\User;
+use App\Models\VerificationPurpose;
 
 final class PageController
 {
@@ -79,7 +80,7 @@ final class PageController
     {
         $pending = $_SESSION['pending'] ?? null;
 
-        if ($pending === null || $pending['purpose'] === 'reset_password') {
+        if ($pending === null || $pending['purpose'] === VerificationPurpose::ResetPassword) {
             redirect('/login');
         }
 
@@ -98,7 +99,7 @@ final class PageController
     {
         $pending = $_SESSION['pending'] ?? null;
 
-        if ($pending === null || $pending['purpose'] !== 'reset_password') {
+        if ($pending === null || $pending['purpose'] !== VerificationPurpose::ResetPassword) {
             redirect('/forgot-password');
         }
 

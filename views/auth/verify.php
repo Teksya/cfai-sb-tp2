@@ -1,4 +1,4 @@
-<?php $isLogin = $pending['purpose'] === 'login'; ?>
+<?php $isLogin = $pending['purpose'] === \App\Models\VerificationPurpose::Login; ?>
 <section class="flex justify-center px-4 py-14 sm:py-20">
     <div class="w-full max-w-md">
         <p class="flex items-center gap-2 font-mono text-xs text-accent"><span class="status-dot"></span><?= $isLogin ? 'double authentification' : 'vérification' ?></p>

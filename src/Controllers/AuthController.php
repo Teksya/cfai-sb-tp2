@@ -10,15 +10,10 @@ use App\Models\AuditLog;
 use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Models\VerificationCode;
+use App\Models\VerificationPurpose;
 
 final class AuthController
 {
-    private const CODE_MAILS = [
-        'register' => ['Confirmez votre adresse e-mail', 'Voici votre code pour confirmer votre inscription :'],
-        'login' => ['Votre code de connexion', 'Voici votre code pour vous connecter :'],
-        'reset_password' => ['Réinitialisation de votre mot de passe', 'Voici votre code pour choisir un nouveau mot de passe :'],
-    ];
-
     public function me(): void
     {
         json(['user' => Auth::user()]);
@@ -40,7 +35,7 @@ final class AuthController
         }
 
         $userId = User::create($name, $email, password_hash($password, User::PASSWORD_ALGORITHM));
-        $this->startVerification(['id' => $userId, 'name' => $name, 'email' => $email], 'register');
+        $this->startVerification(['id' => $userId, 'name' => $name, 'email' => $email], VerificationPurpose::Register);
 
         json(['redirect' => '/verify'], 201);
     }
@@ -72,12 +67,12 @@ final class AuthController
         }
 
         if ($user['email_verified_at'] === null) {
-            $this->startVerification($user, 'register');
+            $this->startVerification($user, VerificationPurpose::Register);
             json(['redirect' => '/verify']);
         }
 
         if ($user['two_factor_enabled']) {
-            $this->startVerification($user, 'login');
+            $this->startVerification($user, VerificationPurpose::Login);
             json(['redirect' => '/verify']);
         }
 
@@ -91,7 +86,7 @@ final class AuthController
         $pending = $_SESSION['pending'] ?? null;
         $code = trim((string) (requestBody()['code'] ?? ''));
 
-        if ($pending === null || $pending['purpose'] === 'reset_password') {
+        if ($pending === null || $pending['purpose'] === VerificationPurpose::ResetPassword) {
             json(['error' => 'Aucune vérification en cours.'], 400);
         }
 
@@ -102,7 +97,7 @@ final class AuthController
         unset($_SESSION['pending']);
         $user = User::find($pending['user_id']);
 
-        if ($pending['purpose'] === 'register') {
+        if ($pending['purpose'] === VerificationPurpose::Register) {
             User::markVerified($user['id']);
             Mailer::send($user['email'], $user['name'], 'Bienvenue sur Spawnly', 'welcome', ['name' => $user['name']]);
         }
@@ -143,9 +138,9 @@ final class AuthController
 
         if ($user === null) {
             // Même parcours qu'un compte existant, pour ne pas révéler quelles adresses sont inscrites.
-            $_SESSION['pending'] = ['user_id' => null, 'purpose' => 'reset_password', 'email' => $email];
+            $_SESSION['pending'] = ['user_id' => null, 'purpose' => VerificationPurpose::ResetPassword, 'email' => $email];
         } else {
-            $this->startVerification($user, 'reset_password');
+            $this->startVerification($user, VerificationPurpose::ResetPassword);
         }
 
         json(['redirect' => '/reset-password']);
@@ -158,7 +153,7 @@ final class AuthController
         $code = trim((string) ($data['code'] ?? ''));
         $password = (string) ($data['password'] ?? '');
 
-        if ($pending === null || $pending['purpose'] !== 'reset_password') {
+        if ($pending === null || $pending['purpose'] !== VerificationPurpose::ResetPassword) {
             json(['error' => 'Aucune réinitialisation en cours.'], 400);
         }
 
@@ -166,7 +161,7 @@ final class AuthController
             json(['error' => 'Le mot de passe doit faire 8 caractères minimum.'], 422);
         }
 
-        if ($pending['user_id'] === null || !VerificationCode::verify($pending['user_id'], 'reset_password', $code)) {
+        if ($pending['user_id'] === null || !VerificationCode::verify($pending['user_id'], VerificationPurpose::ResetPassword, $code)) {
             json(['error' => 'Code invalide ou expiré.'], 422);
         }
 
@@ -185,7 +180,7 @@ final class AuthController
         json(['redirect' => '/']);
     }
 
-    private function startVerification(array $user, string $purpose): void
+    private function startVerification(array $user, VerificationPurpose $purpose): void
     {
         $_SESSION['pending'] = ['user_id' => (int) $user['id'], 'purpose' => $purpose, 'email' => $user['email']];
 
@@ -194,7 +189,7 @@ final class AuthController
             return;
         }
 
-        [$subject, $intro] = self::CODE_MAILS[$purpose];
+        [$subject, $intro] = $purpose->mail();
         $code = VerificationCode::create((int) $user['id'], $purpose);
 
         Mailer::send($user['email'], $user['name'], $subject, 'code', [

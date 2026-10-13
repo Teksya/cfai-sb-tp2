@@ -81,6 +81,7 @@ return [
         $second = new Browser();
         assertSame(['redirect' => '/verify'], $second->json('/api/auth/login', ['email' => $user['email'], 'password' => TEST_PASSWORD])['json']);
         assertSame('/login', $second->get('/rentals')['location'], 'Pas connecté avant le code.');
+        assertTrue(str_contains($second->get('/verify')['body'], 'double authentification'), 'La page /verify doit annoncer la double authentification.');
         assertSame(['redirect' => '/rentals'], $second->json('/api/auth/verify', ['code' => knownCode($user['email'], 'login')])['json']);
 
         $second->json('/api/profile/two-factor', ['password' => TEST_PASSWORD, 'enabled' => '0']);
