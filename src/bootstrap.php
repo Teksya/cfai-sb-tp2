@@ -18,5 +18,12 @@ spl_autoload_register(function (string $class): void {
 
 require ROOT_PATH . '/src/helpers.php';
 
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+ini_set('session.use_strict_mode', '1');
+session_set_cookie_params([
+    'httponly' => true,
+    // Secure dès que le site est servi en HTTPS ; le WAMP local reste en HTTP.
+    'secure' => ($_SERVER['HTTPS'] ?? 'off') !== 'off',
+    // Lax et non Strict : avec Strict, un lien reçu par e-mail (« Voir mes locations ») arriverait déconnecté.
+    'samesite' => 'Lax',
+]);
 session_start();
