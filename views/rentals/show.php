@@ -82,6 +82,7 @@ $address = strtolower($rental['datacenter']) . '-' . $rental['id'] . '.spawnly.t
         <?php if ($rental['state'] === 'active'): ?>
             <?php $flash = flash("/rentals/{$rental['id']}/cancel"); ?>
             <form data-api-form action="<?= e(url("/api/rentals/{$rental['id']}/cancel")) ?>" method="post" data-confirm="Résilier cette location ? Le serveur sera arrêté immédiatement." class="mt-8">
+                <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <p data-form-error class="<?= isset($flash['error']) ? '' : 'hidden ' ?>mb-3 text-sm text-danger"><?= e($flash['error'] ?? '') ?></p>
                 <button type="submit" class="btn btn-danger w-full">Résilier la location</button>
             </form>

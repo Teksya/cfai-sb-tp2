@@ -41,6 +41,7 @@
             <?php if (\App\Auth::check()): ?>
                 <?php $flash = flash('/rentals'); ?>
                 <form data-api-form action="<?= e(url('/api/rentals')) ?>" method="post">
+                    <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                     <input type="hidden" name="server_id" value="<?= (int) $server['id'] ?>">
                     <label for="months" class="label mt-6">Durée de location</label>
                     <select id="months" name="months" class="input">

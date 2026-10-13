@@ -58,6 +58,7 @@ function loggedIn(array $user): Browser
 final class Browser
 {
     private CurlHandle $curl;
+    private string $csrf = '';
 
     public function __construct()
     {
@@ -79,16 +80,28 @@ final class Browser
 
     public function json(string $path, array $data = []): array
     {
+        $csrf = $this->csrfToken();
         curl_setopt($this->curl, CURLOPT_POSTFIELDS, json_encode($data, JSON_THROW_ON_ERROR));
 
-        return $this->send($path, ['Content-Type: application/json', 'Accept: application/json']);
+        return $this->send($path, ['Content-Type: application/json', 'Accept: application/json', "X-CSRF-Token: {$csrf}"]);
     }
 
     public function form(string $path, array $data = [], string $referer = ''): array
     {
-        curl_setopt($this->curl, CURLOPT_POSTFIELDS, http_build_query($data));
+        $csrf = $this->csrfToken();
+        curl_setopt($this->curl, CURLOPT_POSTFIELDS, http_build_query($data + ['csrf' => $csrf]));
 
         return $this->send($path, ['Content-Type: application/x-www-form-urlencoded', "Referer: {$referer}"]);
+    }
+
+    // Comme un navigateur : le jeton vient de la dernière page reçue, à défaut de l'accueil.
+    private function csrfToken(): string
+    {
+        if ($this->csrf === '') {
+            $this->get('/');
+        }
+
+        return $this->csrf;
     }
 
     private function send(string $path, array $headers): array
@@ -98,6 +111,10 @@ final class Browser
         $headerSize = curl_getinfo($this->curl, CURLINFO_HEADER_SIZE);
         $body = substr($response, $headerSize);
         preg_match('/^Location: (.*)$/mi', substr($response, 0, $headerSize), $location);
+
+        if (preg_match('/<meta name="csrf-token" content="(\w+)">/', $body, $csrf) === 1) {
+            $this->csrf = $csrf[1];
+        }
 
         return [
             'status' => curl_getinfo($this->curl, CURLINFO_RESPONSE_CODE),

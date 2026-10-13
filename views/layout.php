@@ -7,6 +7,7 @@ use App\Auth;
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= e(csrfToken()) ?>">
     <title><?= e($title) ?> · Spawnly</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%233d7bfd'/><path d='M9 22 16 9l7 13z' fill='white'/></svg>">
     <script>
@@ -179,6 +180,7 @@ use App\Auth;
                 <?php if (Auth::check()): ?>
                     <a href="<?= e(url('/rentals')) ?>" class="btn btn-ghost">Mon espace</a>
                     <form action="<?= e(url('/api/auth/logout')) ?>" method="post">
+                        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                         <button type="submit" class="btn text-muted hover:text-fg">Déconnexion</button>
                     </form>
                 <?php else: ?>

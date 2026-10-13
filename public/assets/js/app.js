@@ -1,4 +1,5 @@
 const base = document.body.dataset.base;
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
 function showMessage(element, message) {
     element.textContent = message;
@@ -21,7 +22,7 @@ document.querySelectorAll('[data-api-form]').forEach((form) => {
         try {
             const response = await fetch(form.action, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': csrfToken },
                 body: JSON.stringify(Object.fromEntries(new FormData(form))),
             });
             const body = await response.json();

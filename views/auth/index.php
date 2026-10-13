@@ -28,6 +28,7 @@
 
             <?php $loginFlash = flash('/auth/login'); ?>
             <form data-auth-panel="login" data-api-form action="<?= e(url('/api/auth/login')) ?>" method="post" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'login' ? '' : 'hidden' ?>>
+                <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <h1 class="text-3xl font-semibold tracking-tight">Bon retour<br><span class="text-faint">parmi nous.</span></h1>
                 <label class="block">
                     <span class="label">Email</span>
@@ -48,6 +49,7 @@
 
             <?php $registerFlash = flash('/auth/register'); ?>
             <form data-auth-panel="register" data-api-form action="<?= e(url('/api/auth/register')) ?>" method="post" class="mt-8 animate-[fade-up_0.35s_ease-out] space-y-5" <?= $tab === 'register' ? '' : 'hidden' ?>>
+                <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
                 <h1 class="text-3xl font-semibold tracking-tight">Créer un compte<br><span class="text-faint">en une minute.</span></h1>
                 <label class="block">
                     <span class="label">Nom</span>

@@ -8,6 +8,7 @@
 
         <?php $profileFlash = flash('/profile'); ?>
         <form data-api-form action="<?= e(url('/api/profile')) ?>" method="post" class="mt-6 space-y-5">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <label class="block">
                 <span class="label">Nom</span>
                 <input name="name" type="text" required autocomplete="name" value="<?= e($user['name']) ?>" class="input">
@@ -29,6 +30,7 @@
 
         <?php $passwordFlash = flash('/profile/password'); ?>
         <form data-api-form action="<?= e(url('/api/profile/password')) ?>" method="post" class="mt-6 space-y-5">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <label class="block">
                 <span class="label">Mot de passe actuel</span>
                 <input name="current_password" type="password" required autocomplete="current-password" class="input">
@@ -60,6 +62,7 @@
 
         <?php $twoFactorFlash = flash('/profile/two-factor'); ?>
         <form data-api-form action="<?= e(url('/api/profile/two-factor')) ?>" method="post" class="mt-6 max-w-sm space-y-5">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <input type="hidden" name="enabled" value="<?= $user['two_factor_enabled'] ? '0' : '1' ?>">
             <label class="block">
                 <span class="label">Confirmez avec votre mot de passe</span>

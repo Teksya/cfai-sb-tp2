@@ -5,6 +5,7 @@
 
         <?php $flash = flash('/auth/forgot-password'); ?>
         <form data-api-form action="<?= e(url('/api/auth/forgot-password')) ?>" method="post" class="card mt-8 space-y-5 p-6 sm:p-8">
+            <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
             <label class="block">
                 <span class="label">Email</span>
                 <input name="email" type="email" required autocomplete="email" class="input">

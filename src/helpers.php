@@ -94,6 +94,11 @@ function formResponse(array $data): never
     redirect(preg_match('#^(/[\w-]+)+$#', $back) ? $back : '/');
 }
 
+function csrfToken(): string
+{
+    return $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+}
+
 function flash(string $form): array
 {
     $flash = $_SESSION['flash'] ?? [];
