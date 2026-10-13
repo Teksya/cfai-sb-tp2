@@ -3,6 +3,7 @@ USE game_hosting;
 
 -- WAMP crée les tables en MyISAM par défaut (my.ini) : InnoDB est indispensable pour les transactions et les clés étrangères.
 
+DROP TABLE IF EXISTS login_attempts;
 DROP TABLE IF EXISTS verification_codes;
 DROP TABLE IF EXISTS rentals;
 DROP TABLE IF EXISTS servers;
@@ -27,6 +28,17 @@ CREATE TABLE verification_codes (
     expires_at DATETIME NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE = InnoDB;
+
+-- Échecs de connexion, pour freiner les attaques par force brute.
+-- L'e-mail est stocké sous forme d'empreinte SHA-256 : longueur fixe et pas d'adresse en clair.
+CREATE TABLE login_attempts (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    email_hash CHAR(64) NOT NULL,
+    ip_address VARCHAR(45) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX (email_hash, created_at),
+    INDEX (ip_address, created_at)
 ) ENGINE = InnoDB;
 
 CREATE TABLE servers (

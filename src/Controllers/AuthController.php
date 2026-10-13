@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Auth;
 use App\Mailer;
+use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Models\VerificationCode;
 
@@ -48,11 +49,22 @@ final class AuthController
         $data = jsonBody();
         $email = strtolower(trim((string) ($data['email'] ?? '')));
         $password = (string) ($data['password'] ?? '');
+        $ipAddress = $_SERVER['REMOTE_ADDR'];
+        $secondsToWait = LoginAttempt::secondsToWait($email, $ipAddress);
+
+        if ($secondsToWait > 0) {
+            $minutes = (int) ceil($secondsToWait / 60);
+            json(['error' => "Trop de tentatives de connexion. Réessayez dans {$minutes} minute" . ($minutes > 1 ? 's.' : '.')], 429);
+        }
+
         $user = User::findByEmail($email);
 
         if ($user === null || !password_verify($password, $user['password_hash'])) {
+            LoginAttempt::record($email, $ipAddress);
             json(['error' => 'Email ou mot de passe incorrect.'], 401);
         }
+
+        LoginAttempt::clear($email);
 
         if ($user['email_verified_at'] === null) {
             $this->startVerification($user, 'register');
