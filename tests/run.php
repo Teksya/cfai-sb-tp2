@@ -2,20 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Database;
+use App\Migrator;
+
 putenv('APP_ENV=test');
 
 require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/helpers.php';
 
-$db = config()['db'];
-$admin = new PDO(
-    "mysql:host={$db['host']};port={$db['port']};charset=utf8mb4",
-    $db['user'],
-    $db['password'],
-    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-);
-$schema = str_replace('game_hosting', $db['name'], file_get_contents(ROOT_PATH . '/database/schema.sql'));
-$statements = array_filter(array_map('trim', preg_split('/;\s*$/m', $schema)));
+Migrator::createDatabase();
+Migrator::dropAll();
+Migrator::migrate();
+$pdo = Database::connection();
 
 $log = sys_get_temp_dir() . '/spawnly-test-server.log';
 $server = proc_open(
@@ -26,7 +24,8 @@ $server = proc_open(
 
 for ($attempt = 0; (new Browser())->get('/')['status'] === 0; $attempt++) {
     if ($attempt === 50) {
-        exit("Le serveur de test n'a pas démarré sur " . TEST_HOST . " (voir {$log}).\n");
+        echo "Le serveur de test n'a pas démarré sur " . TEST_HOST . " (voir {$log}).", PHP_EOL;
+        exit(1);
     }
 
     usleep(100_000);
@@ -41,9 +40,15 @@ foreach (glob(__DIR__ . '/*Test.php') as $file) {
     foreach (require $file as $name => $test) {
         $count++;
 
-        foreach ($statements as $statement) {
-            $admin->exec($statement);
+        // Tables vidées et démo rechargée avant chaque test : les tests ne dépendent pas les uns des autres.
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+
+        foreach (array_diff($pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), ['migrations']) as $table) {
+            $pdo->exec("TRUNCATE TABLE `{$table}`");
         }
+
+        $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+        Migrator::seed();
 
         try {
             $test();

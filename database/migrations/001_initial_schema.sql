@@ -1,15 +1,8 @@
-CREATE DATABASE IF NOT EXISTS game_hosting CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE game_hosting;
-
+-- État du schéma au jalon J1. IF NOT EXISTS : sans effet sur une base déjà créée par l'ancien schema.sql.
 -- WAMP crée les tables en MyISAM par défaut (my.ini) : InnoDB est indispensable pour les transactions et les clés étrangères.
 
-DROP TABLE IF EXISTS login_attempts;
-DROP TABLE IF EXISTS verification_codes;
-DROP TABLE IF EXISTS rentals;
-DROP TABLE IF EXISTS servers;
-DROP TABLE IF EXISTS users;
-
-CREATE TABLE users (
+-- migrate:up
+CREATE TABLE IF NOT EXISTS users (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(190) NOT NULL UNIQUE,
@@ -19,7 +12,7 @@ CREATE TABLE users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE = InnoDB;
 
-CREATE TABLE verification_codes (
+CREATE TABLE IF NOT EXISTS verification_codes (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id INT UNSIGNED NOT NULL,
     purpose ENUM('register', 'login', 'reset_password') NOT NULL,
@@ -32,7 +25,7 @@ CREATE TABLE verification_codes (
 
 -- Échecs de connexion, pour freiner les attaques par force brute.
 -- L'e-mail est stocké sous forme d'empreinte SHA-256 : longueur fixe et pas d'adresse en clair.
-CREATE TABLE login_attempts (
+CREATE TABLE IF NOT EXISTS login_attempts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     email_hash CHAR(64) NOT NULL,
     ip_address VARCHAR(45) NOT NULL,
@@ -41,7 +34,7 @@ CREATE TABLE login_attempts (
     INDEX (ip_address, created_at)
 ) ENGINE = InnoDB;
 
-CREATE TABLE servers (
+CREATE TABLE IF NOT EXISTS servers (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     game VARCHAR(100) NOT NULL,
@@ -57,7 +50,7 @@ CREATE TABLE servers (
     stock INT UNSIGNED NOT NULL DEFAULT 1
 ) ENGINE = InnoDB;
 
-CREATE TABLE rentals (
+CREATE TABLE IF NOT EXISTS rentals (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     server_id INT UNSIGNED NOT NULL,
     user_id INT UNSIGNED NOT NULL,
@@ -70,10 +63,9 @@ CREATE TABLE rentals (
     FOREIGN KEY (user_id) REFERENCES users (id)
 ) ENGINE = InnoDB;
 
-INSERT INTO servers (name, game, icon, description, cpu, ram_gb, storage_gb, datacenter, port, slots, price_per_month, stock) VALUES
-('Minecraft Survie', 'Minecraft', 'forest', 'Serveur Java compatible plugins et mods, idéal pour jouer entre amis. Sauvegardes quotidiennes incluses.', '2 vCPU Intel Xeon', 4, 40, 'Paris', 25565, 20, 9.90, 10),
-('Valheim Viking', 'Valheim', 'shield', 'Serveur dédié Valheim avec sauvegarde automatique et mise à jour en un clic.', '2 vCPU AMD EPYC', 8, 30, 'Francfort', 2456, 10, 14.90, 5),
-('Rust Hardcore', 'Rust', 'build', 'Serveur Rust haute performance, wipe mensuel configurable et panneau de gestion.', '4 vCPU AMD EPYC', 16, 60, 'Londres', 28015, 100, 24.90, 3),
-('Counter-Strike 2', 'Counter-Strike 2', 'sports_esports', 'Serveur CS2 à faible latence, idéal pour les entraînements et les matchs personnalisés.', '2 vCPU Intel Xeon', 8, 50, 'Paris', 27015, 24, 19.90, 8),
-('ARK Survival', 'ARK: Survival Evolved', 'pets', 'Serveur ARK avec support des clusters et gestion des mods en un clic.', '4 vCPU AMD EPYC', 16, 100, 'Amsterdam', 7777, 70, 29.90, 2),
-('Palworld Ranch', 'Palworld', 'bolt', 'Serveur Palworld dédié pour 32 joueurs maximum, avec sauvegardes automatiques.', '2 vCPU Intel Xeon', 8, 40, 'Francfort', 8211, 32, 17.90, 6);
+-- migrate:down
+DROP TABLE IF EXISTS login_attempts;
+DROP TABLE IF EXISTS verification_codes;
+DROP TABLE IF EXISTS rentals;
+DROP TABLE IF EXISTS servers;
+DROP TABLE IF EXISTS users;
