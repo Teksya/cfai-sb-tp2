@@ -39,7 +39,9 @@
     <p class="flex items-center gap-2 border-r border-line px-4 py-3 sm:px-8"><span class="text-faint">jeux</span><span data-count="<?= (int) $gameCount ?>"><?= (int) $gameCount ?></span></p>
     <p class="flex items-center gap-2 border-r border-line px-4 py-3 sm:px-8"><span class="text-faint">datacenters</span><span data-count="<?= (int) $datacenterCount ?>"><?= (int) $datacenterCount ?></span></p>
     <p class="flex items-center gap-2 border-r border-line px-4 py-3 sm:px-8"><span class="text-faint">en stock</span><span data-count="<?= (int) $stockCount ?>"><?= (int) $stockCount ?></span></p>
-    <p class="flex items-center gap-2 px-4 py-3 sm:px-8"><span class="text-faint">dès</span><?= price($minPrice) ?><span class="text-faint">/ mois</span></p>
+    <?php if ($minPrice !== null): ?>
+        <p class="flex items-center gap-2 px-4 py-3 sm:px-8"><span class="text-faint">dès</span><?= price($minPrice) ?><span class="text-faint">/ mois</span></p>
+    <?php endif; ?>
 </section>
 
 <section class="overflow-hidden border-t border-line [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]" aria-label="Jeux disponibles">

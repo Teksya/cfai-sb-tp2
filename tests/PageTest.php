@@ -2,7 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Database;
+
 return [
+    "l'accueil s'affiche même avec un catalogue vide" => function () {
+        Database::connection()->exec('DELETE FROM servers');
+
+        assertSame(200, (new Browser())->get('/')['status']);
+    },
+
     'un visiteur accède aux pages de connexion et d\'inscription' => function () {
         $browser = new Browser();
 

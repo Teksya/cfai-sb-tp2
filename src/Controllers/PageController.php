@@ -21,7 +21,7 @@ final class PageController
             'gameCount' => count(array_unique(array_column($servers, 'game'))),
             'datacenterCount' => count(array_unique(array_column($servers, 'datacenter'))),
             'stockCount' => array_sum(array_map(fn (array $server) => max(0, $server['available']), $servers)),
-            'minPrice' => min(array_column($servers, 'price_per_month')),
+            'minPrice' => $servers === [] ? null : min(array_column($servers, 'price_per_month')),
         ]);
     }
 
