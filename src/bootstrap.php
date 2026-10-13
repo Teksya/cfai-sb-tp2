@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 define('ROOT_PATH', dirname(__DIR__));
-define('BASE_PATH', rtrim(dirname($_SERVER['SCRIPT_NAME']), '/'));
+// Sous Windows, dirname() renvoie « \ » pour un script à la racine du site.
+define('BASE_PATH', rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/'));
 
 date_default_timezone_set('Europe/Paris');
 
