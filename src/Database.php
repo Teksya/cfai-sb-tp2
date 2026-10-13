@@ -25,6 +25,9 @@ final class Database
                     PDO::ATTR_EMULATE_PREPARES => false,
                 ]
             );
+
+            // NOW() et les TIMESTAMP de MySQL suivent l'heure de PHP (Europe/Paris, heure d'été comprise).
+            self::$connection->prepare('SET time_zone = ?')->execute([date('P')]);
         }
 
         return self::$connection;

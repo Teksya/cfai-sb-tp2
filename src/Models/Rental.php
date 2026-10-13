@@ -9,10 +9,11 @@ use DateTimeImmutable;
 
 final class Rental
 {
+    // La date du jour est passée par PHP (premier paramètre) pour ne dépendre que de son fuseau.
     private const QUERY = "SELECT r.*, s.name AS server_name, s.game, s.icon, s.cpu, s.ram_gb, s.storage_gb, s.datacenter, s.port, s.slots,
             CASE
                 WHEN r.status = 'cancelled' THEN 'cancelled'
-                WHEN r.end_date >= CURDATE() THEN 'active'
+                WHEN r.end_date >= ? THEN 'active'
                 ELSE 'expired'
             END AS state
         FROM rentals r
@@ -40,7 +41,7 @@ final class Rental
     public static function forUser(int $userId): array
     {
         $statement = Database::connection()->prepare(self::QUERY . ' WHERE r.user_id = ? ORDER BY r.start_date DESC, r.id DESC');
-        $statement->execute([$userId]);
+        $statement->execute([date('Y-m-d'), $userId]);
 
         return $statement->fetchAll();
     }
@@ -48,7 +49,7 @@ final class Rental
     public static function find(int $id, int $userId): ?array
     {
         $statement = Database::connection()->prepare(self::QUERY . ' WHERE r.id = ? AND r.user_id = ?');
-        $statement->execute([$id, $userId]);
+        $statement->execute([date('Y-m-d'), $id, $userId]);
 
         return $statement->fetch() ?: null;
     }
