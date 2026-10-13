@@ -4,7 +4,8 @@ $start = new DateTimeImmutable($rental['start_date']);
 $end = new DateTimeImmutable($rental['end_date']);
 $today = new DateTimeImmutable('today');
 $period = $start->diff($end);
-$months = max(1, $period->y * 12 + $period->m);
+// Une fin ramenée au dernier jour du mois (31 janvier → 30 avril) compte pour un mois entier.
+$months = $period->y * 12 + $period->m + ($period->d > 0 ? 1 : 0);
 $daysLeft = $today->diff($end)->days;
 $progress = $period->days > 0 ? min(100, intdiv($start->diff($today)->days * 100, $period->days)) : 100;
 $address = strtolower($rental['datacenter']) . '-' . $rental['id'] . '.spawnly.test:' . $rental['port'];

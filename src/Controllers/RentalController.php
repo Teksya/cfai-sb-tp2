@@ -72,7 +72,7 @@ final class RentalController
         }
 
         $start = new DateTimeImmutable('today');
-        $end = $start->modify("+{$months} months");
+        $end = Rental::endDate($start, $months);
         $total = round((float) $server['price_per_month'] * $months, 2);
 
         $rentalId = Rental::create($serverId, $user['id'], $start->format('Y-m-d'), $end->format('Y-m-d'), $total);

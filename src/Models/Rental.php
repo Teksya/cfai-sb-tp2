@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Database;
+use DateTimeImmutable;
 
 final class Rental
 {
@@ -16,6 +17,14 @@ final class Rental
             END AS state
         FROM rentals r
         JOIN servers s ON s.id = r.server_id";
+
+    // Même jour N mois plus tard ; si ce jour n'existe pas (31 janvier + 1 mois), dernier jour du mois.
+    public static function endDate(DateTimeImmutable $start, int $months): DateTimeImmutable
+    {
+        $end = $start->modify("first day of +{$months} months");
+
+        return $end->setDate((int) $end->format('Y'), (int) $end->format('m'), min((int) $start->format('d'), (int) $end->format('t')));
+    }
 
     public static function create(int $serverId, int $userId, string $startDate, string $endDate, float $totalPrice): int
     {
