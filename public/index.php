@@ -2,9 +2,33 @@
 
 declare(strict_types=1);
 
+use App\Logger;
 use App\Router;
 
 require __DIR__ . '/../src/bootstrap.php';
+
+// Le détail d'une erreur va dans le journal, jamais à l'écran du visiteur.
+set_exception_handler(function (Throwable $exception): void {
+    Logger::error("{class} : {message} ({file}:{line})\n{trace}", [
+        'class' => $exception::class,
+        'message' => $exception->getMessage(),
+        'file' => $exception->getFile(),
+        'line' => $exception->getLine(),
+        'trace' => $exception->getTraceAsString(),
+    ]);
+
+    // Une vue à moitié rendue ne doit pas précéder la page d'erreur.
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+
+    if (str_starts_with(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(BASE_PATH)), '/api/')) {
+        json(['error' => 'Une erreur interne est survenue. Réessayez dans quelques instants.'], 500);
+    }
+
+    http_response_code(500);
+    view('errors/500', ['title' => 'Erreur interne']);
+});
 
 define('CSP_NONCE', base64_encode(random_bytes(16)));
 

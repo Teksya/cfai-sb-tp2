@@ -13,8 +13,11 @@ final class Mailer
         $html = render("emails/{$template}", $data + ['appUrl' => $config['app_url']]);
 
         if ($mail['api_key'] === '') {
-            $text = trim(preg_replace('/\s+/', ' ', strip_tags($html)));
-            error_log("Mail non envoyé à {$toEmail} (Mailjet non configuré) : {$subject} — {$text}");
+            Logger::info('Mail non envoyé à {to} (Mailjet non configuré) : {subject} — {text}', [
+                'to' => $toEmail,
+                'subject' => $subject,
+                'text' => trim(preg_replace('/\s+/', ' ', strip_tags($html))),
+            ]);
             return;
         }
 
@@ -41,7 +44,11 @@ final class Mailer
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
 
         if ($response === false || $status >= 400) {
-            error_log("Échec d'envoi Mailjet à {$toEmail} (HTTP {$status}) : " . ($response ?: curl_error($curl)));
+            Logger::error("Échec d'envoi Mailjet à {to} (HTTP {status}) : {response}", [
+                'to' => $toEmail,
+                'status' => $status,
+                'response' => $response ?: curl_error($curl),
+            ]);
         }
     }
 }
