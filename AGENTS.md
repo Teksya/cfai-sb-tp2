@@ -60,16 +60,18 @@ Keep It Simple, Stupid. La solution la plus simple qui fonctionne est la bonne. 
 - **Stack** : WAMP (Windows, Apache, MySQL, PHP) via WampServer.
 - **Versions** : PHP 8.3.28, MySQL 8.4.7, Apache 2.4.65.
 - **Lancer le site** : démarrer WampServer (icône verte), puis ouvrir http://localhost/cfai/. Le dossier `C:\wamp64\www\cfai` est un lien vers `public/`.
-- **Base de données** : `database/schema.sql` (recrée les tables et les serveurs de démo). Commande : `"C:\wamp64\bin\mysql\mysql8.4.7\bin\mysql.exe" -u root --default-character-set=utf8mb4 < database/schema.sql`
+- **Base de données** : migrations versionnées dans `database/migrations/` (une section `-- migrate:up` et une `-- migrate:down` par fichier), démo dans `database/seed.sql`. Commandes : `bin\migrate.bat` (applique les migrations en attente), `bin\migrate.bat seed`, `bin\migrate.bat rollback`, `bin\migrate.bat fresh` (destructif). Tout changement de schéma passe par une nouvelle migration, jamais par la modification d'une migration déjà appliquée.
 - **Config** : copier `config/config.example.php` en `config/config.php` (ignoré par git).
-- **E-mails** : Mailjet (offre gratuite) via son API HTTP, avec curl, dans `src/Mailer.php`. Clés dans `config/config.php`. Sans clé, aucun mail n'est envoyé et une ligne est écrite dans `C:\wamp64\logs\php_error.log`.
-- **Vérifier la syntaxe PHP** : `php -l chemin/du/fichier.php`
+- **E-mails** : Mailjet (offre gratuite) via son API HTTP, avec curl, dans `src/Mailer.php`. Clés dans `config/config.php`. Sans clé, aucun mail n'est envoyé et une ligne est écrite dans `logs/app-AAAA-MM-JJ.log`.
+- **Journal** : `App\Logger` écrit dans `logs/` (un fichier par jour, ignoré par git).
+- **Tests** : `bin\test.bat` (base `game_hosting_test`, serveur PHP intégré), `bin\coverage.bat` (couverture, seuil 60 %), `bin\lint.bat` (`php -l` sur tout le projet). Tout correctif ou nouvelle fonction est accompagné d'un test.
 
 ## Structure
 
 - `public/` : seul dossier exposé (`index.php`, `.htaccess`, `assets/`).
 - `routes/web.php` : pages HTML. `routes/api.php` : API JSON sous `/api`.
-- `src/` : `Router`, `Database`, `Auth`, `Controllers/`, `Models/`.
+- `src/` : `Router`, `Database`, `Auth`, `Mailer`, `Logger`, `Migrator`, `Controllers/`, `Models/`.
+- `tests/` : `run.php` (lanceur), `helpers.php` (assertions, client HTTP de test), `*Test.php`.
 - `views/` : templates PHP. `layout.php` pour la mise en page commune.
 - `public/assets/js/app.js` : formulaires, API, thème, onglets, apparition au défilement. `home.js` : animations de l'accueil (console, compteurs, rue de maisons).
 - Front : Tailwind CSS en CDN, thèmes sombre et clair (variables CSS + `data-theme` sur `<html>`, choix mémorisé dans `localStorage`) inspirés de pterodactyl.io (Mona Sans, JetBrains Mono pour les données, icônes Material Symbols via la classe `.icon`). Couleurs et composants (`.btn`, `.card`, `.input`, `.status-dot`…) définis dans `views/layout.php`.
