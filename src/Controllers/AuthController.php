@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Auth;
 use App\Mailer;
+use App\Models\AuditLog;
 use App\Models\LoginAttempt;
 use App\Models\User;
 use App\Models\VerificationCode;
@@ -172,6 +173,7 @@ final class AuthController
         unset($_SESSION['pending']);
         User::updatePassword($pending['user_id'], password_hash($password, User::PASSWORD_ALGORITHM));
         User::markVerified($pending['user_id']);
+        AuditLog::record($pending['user_id'], 'password_reset');
 
         json(['redirect' => '/login?reset=1']);
     }

@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Auth;
 use App\Mailer;
+use App\Models\AuditLog;
 use App\Models\Rental;
 use App\Models\Server;
 use DateTimeImmutable;
@@ -42,6 +43,7 @@ final class RentalController
         }
 
         Rental::cancel($rental['id']);
+        AuditLog::record($user['id'], 'rental_cancelled', "Location n° {$rental['id']}");
         Mailer::send($user['email'], $user['name'], 'Résiliation de votre location', 'cancellation', [
             'name' => $user['name'],
             'serverName' => $rental['server_name'],

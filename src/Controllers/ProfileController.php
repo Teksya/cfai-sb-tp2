@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Auth;
+use App\Models\AuditLog;
 use App\Models\User;
 
 final class ProfileController
@@ -39,6 +40,7 @@ final class ProfileController
         }
 
         User::updatePassword($user['id'], password_hash($password, User::PASSWORD_ALGORITHM));
+        AuditLog::record($user['id'], 'password_changed');
 
         json(['message' => 'Mot de passe modifié.']);
     }
@@ -52,7 +54,9 @@ final class ProfileController
             json(['error' => 'Mot de passe incorrect.'], 422);
         }
 
-        User::setTwoFactor($user['id'], (bool) ($data['enabled'] ?? false));
+        $enabled = (bool) ($data['enabled'] ?? false);
+        User::setTwoFactor($user['id'], $enabled);
+        AuditLog::record($user['id'], $enabled ? 'two_factor_enabled' : 'two_factor_disabled');
 
         json(['redirect' => '/profile']);
     }
