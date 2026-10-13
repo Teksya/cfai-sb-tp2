@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # PHP 8.3 et MySQL sont déjà installés sur l'image Ubuntu de GitHub : rien à ajouter.
+      - name: Démarrer MySQL
+        run: sudo systemctl start mysql.service
+
+      - name: Créer la configuration
+        run: |
+          cp config/config.example.php config/config.php
+          sed -i "s/'password' => ''/'password' => 'root'/" config/config.php
+
+      - name: Lint
+        run: php bin/lint.php
+
+      - name: Tests
+        run: php tests/run.php
