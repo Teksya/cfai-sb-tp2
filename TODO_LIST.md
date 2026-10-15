@@ -1,261 +1,288 @@
-# TODO_LIST — Feuille de route de professionnalisation de Spawnly
+# TODO_LIST — Plan d'améliorations de Spawnly
 
-**À l'attention de :** Olivier DUTOIT
+**À l'attention de :** Olivier DUTOIT (BTS SIO 1re année)
 **Projet :** Spawnly — location de serveurs de jeux (Minecraft, Valheim, Rust, CS2, ARK, Palworld)
-**Base :** `DOCUMENTATION.md` (version complète), `AGENTS.md`
-**Objet :** Faire évoluer votre application vers la qualité d'un site professionnel, **tout en la faisant tourner sur WAMP dans le cadre des TP**, sans renier les principes qui font sa valeur.
+**Base :** `DOCUMENTATION.md` (dont § 16 « Limites connues »), `AGENTS.md`
+**Objet :** faire progresser le site vers la qualité d'un site professionnel, **en restant sur WAMP en local**.
 
 ---
 
 Bonjour Olivier,
 
-Votre documentation est remarquable : architecture **MVC minimaliste** avec front controller et routeur maison, PDO natif préparé (`EMULATE_PREPARES = false`), autoloader PSR-4, helpers typés (`json()` / `redirect()` en `never`), codes de vérification hachés avec anti-énumération des comptes, design system complet et animations Canvas soignées. La section **« 16. Limites connues »** est le signe d'un vrai professionnel : vous identifiez vous-même vos faiblesses.
+Ce plan part de **votre code réel**, décrit dans `DOCUMENTATION.md`. Il vise trois objectifs :
 
-Cette feuille de route part donc de **votre code réel**, pas d'une hypothèse. Elle vise trois choses :
+1. **Corriger** les limites que vous avez documentées (robustesse).
+2. **Outiller** le projet : tests, lint, scripts locaux.
+3. **Étendre** le site vers les fonctions d'un vrai hébergeur, **toujours en simulation**.
 
-1. **Corriger** les limites que vous avez déjà documentées (robustesse).
-2. **Industrialiser** les pratiques d'ingénierie absentes (tests, lint, outillage local).
-3. **Étendre** vers les fonctions attendues d'un vrai service d'hébergement (simulation de paiement, provisioning simulé, back-office).
+> 🖥️ **Cadre imposé : WAMP en local.** Le site tourne sous WAMP sur un poste Windows (`http://localhost/cfai/`). Ce plan ne demande **aucun serveur distant, VPS, Docker, Nginx, PHP-FPM, nom de domaine réel ni déploiement automatisé**. Tout ce qui touche à une future mise en ligne reste de la **documentation**.
 
-> 🖥️ **Cadre d'exécution : WAMP en local (TP).** Le site finalisé continue de tourner **sous WAMP sur un poste Windows** (`http://localhost/cfai/`). **Aucun serveur web réel, aucun VPS, aucune conteneurisation (Docker) ne sont demandés.** Le volet « exploitation » est donc traité comme un ensemble de **bonnes pratiques documentées et testables en local sur WAMP**, jamais comme des tâches d'infrastructure. Tout ce qui exigerait un hébergement réel est explicitement signalé **« hors périmètre TP »**.
+> 🔒 **Aucun paiement réel.** Toute fonction de paiement est une **simulation** : aucune passerelle bancaire (Stripe, PayPal…), aucune clé d'API bancaire, aucune saisie de carte.
 
-> ⚠️ **Respect de vos règles (`AGENTS.md`)** : vos principes KISS et « aucune nouvelle dépendance (librairie, framework, CDN) sans accord » sont conservés. Partout où je recommande un outil externe (Composer, build CSS, PHPUnit, services externes…), il est marqué **« sous accord tuteur »** : à valider avant installation. Aucune de ces recommandations n'exige de réécrire le noyau.
+> ⚠️ **Aucune nouvelle dépendance imposée.** Un outil à installer est marqué **« sous accord du professeur »**. Sans cet accord, l'action est faite sans l'outil ou écartée.
 
-## Comment lire cette liste
+> 💾 **Stockage.** Le site utilise déjà une base **MySQL** (fournie par WAMP), sans fichier JSON de données. Aucune migration de stockage n'est nécessaire.
 
-| Balise | Signification |
+## Comment lire ce plan
+
+| Colonne | Signification |
 |---|---|
-| 🔴 **P0 — Critique** | Bug avéré, faille, ou blocage de la livraison. À traiter en premier. |
-| 🟠 **P1 — Important** | Attendu d'un site professionnel (fiabilité, maintenabilité, conformité). |
-| 🟡 **P2 — Montée en gamme** | Différenciateur / ouvre des fonctions métier premium. |
-| **Complexité** | Difficulté de mise en œuvre : **[simple]**, **[moyen]** ou **[complexe]**. |
+| **Priorité** | **P0** = critique (faille, bug, blocage) · **P1** = important (attendu d'un site pro) · **P2** = optionnel (montée en gamme) |
+| **Complexité** | **simple** (moins d'une séance) · **moyen** (une à deux séances) · **complexe** (plusieurs séances) |
+| **Critère d'acceptation** | Test concret qui prouve que la tâche est faite |
+| **Fichiers concernés** | Fichiers du site à créer ou modifier |
+| **Statut** | ✅ fait (jalon) · ↪ reporté (jalon) · ⛔ écarté (raison) · vide = à faire |
+
+Les termes techniques sont expliqués dans le [glossaire](#glossaire) en fin de document.
 
 ---
 
 ## 0. Définition de « Terminé »
 
-Une tâche n'est cochée que si :
+Une tâche n'est cochée que si **toutes** ces conditions sont vraies :
 
-- [ ] 🔴 Le code passe `php -l`, **PHPStan niveau 6+** et **PHP_CodeSniffer (PSR-12)** sans erreur (outils **sous accord tuteur**). — `php -l` ✅ ; PHPStan et PHP_CodeSniffer écartés (choix zéro dépendance, [ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
-- [x] 🔴 Tout correctif de la section §1 est couvert par un **test** (nominal + erreur). — ✅ J1
-- [x] 🟠 La ligne correspondante de **`DOCUMENTATION.md`** (§7 API, §8 BDD, §16 Limites) est mise à jour dans la même itération. — ✅ à chaque jalon
-- [x] 🟠 Aucun secret (config BDD, clés Mailjet) n'est présent dans un fichier versionné. — ✅ (`config/config.php` ignoré ; `config/config.test.php` ne contient aucun secret)
-- [x] 🟠 Les messages utilisateur restent **en français**, le code et les colonnes **en anglais** (votre règle §15). — ✅
-
----
-
-## 1. Correctifs prioritaires issus de vos « Limites connues » 🔴
-
-Chaque ligne ci-dessous correspond à une limite que **vous avez vous-même identifiée** en §16. Ce sont les gains de robustesse les plus rentables.
-
-| # | Limite documentée (§16) | Action attendue | Priorité | Complexité | Statut |
-|---|---|---|---|---|---|
-| 1.1 | `available >= 1` + `INSERT` hors transaction → survente possible | Encapsuler vérification + insertion dans une **transaction** avec `SELECT ... FOR UPDATE` sur la ligne `servers`, dans `RentalController` / `Rental::create()` | 🔴 | moyen | ✅ J1 |
-| 1.2 | `+N months` déborde (31 janv. + 1 mois = 3 mars) | Calculer `end_date` avec une règle **fin de mois explicite** (`DateTimeImmutable` + `modify('last day of ...')` selon le jour de départ) et documenter la règle métier | 🔴 | simple | ✅ J1 |
-| 1.3 | Fuseaux : dates PHP (`Europe/Paris`) vs `CURDATE()` MySQL (fuseau serveur) | Fixer le fuseau côté PDO (`SET time_zone = '+01:00'`) **et** comparer dans un seul référentiel ; tester le changement d'heure. Supprimer `CURDATE()` des colonnes calculées au profit d'une date passée par PHP | 🔴 | moyen | ✅ J1 |
-| 1.4 | Cookie de session non `Secure` | Rendre l'attribut `secure` **conditionnel** (actif derrière HTTPS, désactivé en local HTTP) et passer à `samesite=Strict` sur les cookies sensibles. Documenter la bascule (le WAMP local reste en HTTP). `session_regenerate_id(true)` déjà en place — à confirmer | 🟠 | simple | ✅ J1 (SameSite reste Lax, voir doc §14) |
-| 1.5 | Pages `/login` et `/register` accessibles une fois connecté | Rediriger un utilisateur déjà connecté (`if (Auth::check()) redirect('/rentals')`) dans `PageController::login/register` | 🟠 | simple | ✅ J1 |
-| 1.6 | JS obligatoire : formulaires sans `action`, aucune page ne fonctionne sans JS | **Amélioration progressive** : donner un `action` + `method="post"` réel aux formulaires, avec repli serveur (POST classique → validation → réponse HTML ou 303). Le JS reste une amélioration, pas un prérequis | 🟠 | moyen | ✅ J1 |
-| 1.7 | Aucune limitation des tentatives de connexion | Ajouter un **rate limiting** par IP + par compte sur `POST /api/auth/login` (compteur en base ou en session), avec délai progressif et message générique | 🔴 | simple | ✅ J1 |
-| 1.8 | Endpoints GET de l'API non utilisés (`/api/me`, `/api/servers*`, `/api/rentals*`) | Décider : soit les **consommer** en JS (recherche serveur, rafraîchissement), soit les **assumer comme API publique** et les documenter/versionner. Pas de code mort | 🟡 | simple | ✅ J1 (API publique ; versionnement en J3) |
-| 1.9 | Paiement fictif, adresse de connexion simulée `*.spawnly.test` | Voir §10 : **simulation de paiement** (aucune passerelle bancaire réelle) + **provisioning simulé** du serveur | 🟡 | — | → J6 |
-| 1.10 | Pas de tests ni de lint | Voir §6 (PHPUnit + CI + PHPStan/PSR-12) | 🟠 | — | ✅ J1 (sans dépendance : `bin\test.bat`, `bin\lint.bat`) |
-
-**Critère d'acceptation :** la section « 16. Limites connues » de la documentation ne contient plus aucune limite 🔴/🟠 non traitée ou explicitement reportée avec justification.
+- [x] Le site s'affiche et fonctionne sur WAMP (`http://localhost/cfai/`) : pages, formulaires, requêtes SQL.
+- [x] `bin\lint.bat` (vérification de syntaxe `php -l`) ne signale aucune erreur.
+- [x] `bin\test.bat` passe entièrement ; tout correctif ou nouvelle fonction est couvert par un **test** (cas nominal + cas d'erreur).
+- [x] Toute modification de la base passe par une **nouvelle migration** (`database/migrations/`), jamais par la modification d'une migration déjà appliquée.
+- [x] `DOCUMENTATION.md` est mis à jour dans le même commit (§ 7 API, § 8 Base, § 16 Limites).
+- [x] Aucun secret (mot de passe BDD, clés Mailjet) dans un fichier versionné : ils restent dans `config/config.php`, ignoré par git.
+- [x] Textes du site et commits en **français** ; code, fichiers et tables en **anglais**.
+- [x] Aucune nouvelle dépendance sans accord du professeur ; aucun paiement réel.
+- [ ] *(Sous accord du professeur, écarté)* Analyse statique PHPStan et style PSR-12 sans erreur — ⛔ choix zéro dépendance ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
 
 ---
 
-## 2. Sécurité 🔴
+## 1. Correctifs prioritaires issus des « Limites connues »
 
-Vos bases sont bonnes (PDO préparé, `e()` partout, 2FA, anti-énumération). Voici ce qu'il manque à un site exposé à Internet ; tout se teste **en local contre `http://localhost/cfai`**, sans hébergement.
-
-- [x] 🔴 **[simple] — Jeton CSRF explicite.** Aujourd'hui la protection repose uniquement sur `SameSite=Lax` + JSON. Ajoutez un jeton de session (`csrf`), vérifié sur **tous** les POST (`/api/*`), et incluez-le dans l'en-tête `X-CSRF-Token` envoyé par `app.js`. — ✅ J2
-- [x] 🔴 **[simple] — Durcir le hachage.** Passer à **Argon2id** (`PASSWORD_ARGON2ID`) avec `password_needs_rehash()` à la connexion ; conserver la compatibilité des hachages existants. — ✅ J2 (anciens hachages convertis à la connexion)
-- [x] 🔴 **[moyen] — En-têtes de sécurité HTTP** dans `public/.htaccess` (testables sur l'Apache de WAMP) : `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`. **Attention :** une CSP stricte suppose de sortir du CDN Tailwind (§7). `Strict-Transport-Security` n'a de sens que derrière HTTPS : préparez-le en commentaire et documentez-le pour une future mise en ligne. — ✅ J2, envoyés par PHP plutôt que `.htaccess` ([ADR 0006](docs/adr/0006-en-tetes-de-securite-en-php.md)) ; styles en `unsafe-inline` jusqu'au J3
-- [x] 🟠 **[simple] — Webhook Mailjet authentifié.** Si vous consommez les événements de l'API Mailjet, vérifier la signature/le secret pour éviter des événements forgés. — sans objet : le site ne consomme aucun webhook Mailjet
-- [x] 🟠 **[simple] — Revue OWASP Top 10** formalisée : pour chacune des 10 catégories, indiquer la mesure en place dans Spawnly (excellent complément à votre §14 Sécurité). — ✅ J2 (`DOCUMENTATION.md` § 14.1)
-- [x] 🟠 **[simple] — Message d'erreur 500 générique** côté utilisateur (page dédiée) ; détails uniquement dans les logs. — ✅ J2
-- [ ] 🟡 **[moyen] — 2FA TOTP en complément de l'e-mail** (authenticator), plus robuste et plus professionnel ; l'e-mail peut rester en secours. — ↪ plus tard (🟡)
-- [x] 🟡 **[simple] — Journalisation des actions sensibles** (changement de mot de passe, changement d'e-mail, activation 2FA, résiliation) dans une table d'audit. — ✅ J2 (table `audit_logs`)
-
-**Critère d'acceptation :** un scan OWASP ZAP (baseline, lançable en local contre `http://localhost/cfai`) ne remonte aucune vulnérabilité haute ; l'en-tête CSP est actif sans casser l'interface.
-
----
-
-## 3. Base de données & intégrité 🔴
-
-- [x] 🔴 **[complexe] — Migrations versionnées.** `database/schema.sql` fait un `DROP TABLE` destructeur : remplacez-le (ou complétez-le) par des migrations incrémentales et réversibles (Phinx **sous accord tuteur**, ou runner maison documenté). Le `DROP` reste réservé au poste de développement. — ✅ J2 (runner maison `bin\migrate.bat`, [ADR 0008](docs/adr/0008-migrations-sql-maison.md))
-- [x] 🔴 **[simple] — Jeu de données de démonstration (seed) séparé du schéma** (vous l'avez aujourd'hui mélangé aux tables). — ✅ J2 (`database/seed.sql`)
-- [x] 🟠 **[simple] — Index** sur les colonnes de jointure/filtre (`rentals.user_id`, `rentals.server_id`, `rentals.status`, `rentals.end_date`, `verification_codes.user_id`) et vérification des plans via `EXPLAIN`. — ✅ J2 (vérifiés avec `EXPLAIN`, `DOCUMENTATION.md` § 8.4)
-- [ ] 🟠 **[simple] — Sauvegardes automatiques** (dump quotidien, rétention) + **procédure de restauration testée**. — ↪ J4 (même tâche que § 9)
-- [ ] 🟠 **[simple] — Suppression utilisateur maîtrisée.** `ON DELETE CASCADE` sur `verification_codes` est bien ; définissez explicitement le sort des `rentals` (conservation de l'historique de location vs effacement). Voir §8 RGPD. — ↪ J5 (§ 8) ; `audit_logs` déjà en `ON DELETE SET NULL`
-- [ ] 🟡 **[simple] — Purge planifiée** des codes expirés et des comptes non vérifiés anciens (script `.bat` lancé par le **Planificateur de tâches Windows**, équivalent du `cron`), pour ne pas laisser croître `verification_codes`. — ↪ J5
-
-**Critère d'acceptation :** une base existante peut être mise à jour par migration, sans perte de données (le `DROP` restant réservé au poste de développement local), et la restauration est démontrée.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 1.1 | **Empêcher la survente** : vérifier le stock et créer la location dans une **transaction** avec `SELECT … FOR UPDATE` | P0 | moyen | Deux locations simultanées du dernier exemplaire : une seule réussit, l'autre reçoit une erreur 409 | `src/Models/Rental.php`, `src/Controllers/RentalController.php` | ✅ J1 |
+| 1.2 | **Calculer la date de fin sans débordement** (31 janv. + 1 mois = 28/29 févr., pas 3 mars) | P0 | simple | Un test vérifie 31/01 + 1 mois = dernier jour de février | `src/Models/Rental.php`, `tests/RentalTest.php` | ✅ J1 |
+| 1.3 | **Aligner les fuseaux horaires** PHP et MySQL (`SET time_zone`) et supprimer `CURDATE()` | P0 | moyen | Un test compare l'heure PHP et l'heure MySQL : identiques | `src/Database.php`, `tests/TimezoneTest.php` | ✅ J1 |
+| 1.4 | **Cookie de session `Secure`** automatique en HTTPS (le WAMP local reste en HTTP) | P1 | simple | En HTTP local, connexion possible ; l'option `secure` dépend de `$_SERVER['HTTPS']` | `src/bootstrap.php` | ✅ J1 (`SameSite` reste `Lax`, voir doc § 14) |
+| 1.5 | **Rediriger un utilisateur connecté** qui ouvre `/login` ou `/register` | P1 | simple | Connecté, `/login` redirige vers `/rentals` | `src/Controllers/PageController.php` | ✅ J1 |
+| 1.6 | **Formulaires utilisables sans JavaScript** (amélioration progressive) | P1 | moyen | JavaScript désactivé dans le navigateur : inscription, connexion et location fonctionnent | `views/**/*.php`, `routes/web.php`, `src/Controllers/*` | ✅ J1 |
+| 1.7 | **Limiter les tentatives de connexion** par IP et par compte, avec message générique | P0 | simple | Après 5 mauvais mots de passe, la connexion est temporairement refusée | `src/Models/LoginAttempt.php`, `src/Controllers/AuthController.php` | ✅ J1 |
+| 1.8 | **Statuer sur les endpoints GET non utilisés** de l'API (`/api/me`, `/api/servers*`, `/api/rentals*`) | P2 | simple | Chaque endpoint est soit utilisé, soit documenté comme API publique en § 7 | `routes/api.php`, `DOCUMENTATION.md` | ✅ J1 (API publique) |
+| 1.9 | **Paiement et adresse de connexion simulés** | P2 | — | Voir § 10 | — | ↪ J6 |
+| 1.10 | **Tests et lint** | P1 | — | Voir § 6 | — | ✅ J1 (`bin\test.bat`, `bin\lint.bat`) |
 
 ---
 
-## 4. Qualité du code & architecture 🟠
+## 2. Sécurité
 
-Votre règle KISS est saine : ne complexifiez pas, mais clarifiez.
-
-- [ ] 🟠 **[simple] — PHPStan (level 6) + PHP_CodeSniffer (PSR-12)**, configurés et documentés, exécutables via un script unique (`composer lint` **sous accord tuteur**, sinon scripts `.bat`/Makefile). — écarté (choix zéro dépendance, [ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) ; `bin\lint.bat` vérifie la syntaxe
-- [x] 🟠 **[simple] — Journalisation PSR-3** (Monolog **sous accord tuteur** ou logger maison conforme) en remplacement des `error_log` dispersés, avec niveaux et contexte structuré. — ✅ J2 (`App\Logger`, interpolation `{clé}` comme PSR-3, sans paquet)
-- [x] 🟠 **[simple] — Gestion d'erreurs unifiée** : exceptions typées (`ValidationException`, `NotFoundException`, `ConflictException`), mapping vers les codes HTTP déjà en place (400/404/409/422). — ✅ J2 : gestionnaire unique + page 500 ; exceptions typées écartées ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
-- [ ] 🟠 **[simple] — Objets de transfert typés** pour les entrées (au lieu de `(string) ($data['x'] ?? '')` répété partout), sans introduire d'ORM. — écarté ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
-- [x] 🟡 **[simple] — Enums PHP 8.1+** pour `purpose` (`register|login|reset_password`) et `status` (`active|cancelled`), pour supprimer les chaînes magiques. — ✅ J2 pour `purpose` (`VerificationPurpose`) ; `status` reste une valeur SQL calculée ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md))
-- [x] 🟡 **[simple] — ADR (Architecture Decision Records)** : formaliser les choix déjà commentés (« pourquoi pas de framework », « pourquoi pas d'ORM », « pourquoi le faux `pending` ») — très valorisant en dossier de projet. — ✅ J2 (`docs/adr/`, 8 décisions)
-- [ ] 🟡 **[moyen] — (Optionnel, à évaluer) Migration vers Composer** pour l'autoload PSR-4 et les dépendances de développement. **Sous accord tuteur** : à ne faire que si le gain est démontré, au regard de votre règle KISS. — écarté ([ADR 0001](docs/adr/0001-php-natif-sans-framework.md), [ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
-
----
-
-## 5. API & conventions 🟠
-
-- [ ] 🟠 **[simple] — Versionner l'API** (`/api/v1/...`) depuis `routes/api.php`, pour pouvoir évoluer sans casser les clients.
-- [ ] 🟠 **[simple] — Corps d'erreur homogène.** Aujourd'hui `{"error": "..."}`. Adoptez `{"error": {"code": "...", "message": "..."}}` (code machine + message français) sur tous les endpoints.
-- [ ] 🟠 **[simple] — Pagination et tri serveur** sur `/api/servers` et `/api/rentals` (`?page=`, `?per_page=`, `?sort=`), au lieu de tout renvoyer.
-- [ ] 🟠 **[simple] — Idempotence** de `POST /api/rentals` (en-tête `Idempotency-Key`) pour éviter une double location lors d'un double-clic ou d'un retry réseau (en lien avec §1.1).
-- [ ] 🟡 **[simple] — Limitation de débit** (rate limiting) aussi sur `/api/auth/register`, `/api/auth/forgot-password` et `/api/rentals`.
-- [ ] 🟡 **[moyen] — Spécification OpenAPI 3** (`openapi.yaml`) + page de doc générée. Vos endpoints GET inutilisés deviennent alors une vraie **API publique**.
-
-**Critère d'acceptation :** un client tiers peut consommer l'API à partir de la seule spec OpenAPI, avec pagination et erreurs homogènes.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 2.1 | **Jeton CSRF** vérifié sur tous les POST, envoyé par `app.js` dans `X-CSRF-Token` | P0 | simple | Un POST sans jeton reçoit une erreur 403 ; avec jeton, il réussit | `src/helpers.php`, `public/index.php`, `public/assets/js/app.js`, `views/layout.php` | ✅ J2 |
+| 2.2 | **Hachage Argon2id** avec conversion des anciens hachages à la connexion | P0 | simple | Après connexion d'un ancien compte, son hachage commence par `$argon2id$` | `src/Models/User.php`, `src/Controllers/AuthController.php` | ✅ J2 |
+| 2.3 | **En-têtes de sécurité HTTP** (CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) | P0 | moyen | Outils de développement du navigateur (F12 → Réseau) : les en-têtes sont présents, l'interface n'est pas cassée | `public/index.php` | ✅ J2 (envoyés par PHP, [ADR 0006](docs/adr/0006-en-tetes-de-securite-en-php.md)) |
+| 2.4 | **Webhook Mailjet authentifié** | P1 | simple | — | — | ⛔ sans objet : aucun webhook consommé |
+| 2.5 | **Revue OWASP Top 10** : une mesure en place par catégorie | P1 | simple | `DOCUMENTATION.md` § 14.1 traite les 10 catégories | `DOCUMENTATION.md` | ✅ J2 |
+| 2.6 | **Page d'erreur 500 générique**, détails uniquement dans le journal | P1 | simple | Une exception provoquée affiche la page 500 sans détail technique ; le détail est dans `logs/` | `public/index.php`, `views/errors/500.php` | ✅ J2 |
+| 2.7 | **Journal d'audit** des actions sensibles (mot de passe, 2FA, résiliation) | P2 | simple | Après un changement de mot de passe, une ligne apparaît dans `audit_logs` | `src/Models/AuditLog.php`, migration `003` | ✅ J2 |
+| 2.8 | **Scan de vulnérabilités** OWASP ZAP en local contre `http://localhost/cfai` *(outil à installer : sous accord du professeur)* | P2 | moyen | Aucune alerte de niveau « High » | — | |
+| 2.9 | **Double authentification par application (TOTP)** en complément de l'e-mail | P2 | complexe | Un code généré par une application d'authentification permet la connexion | `src/Auth.php`, `src/Controllers/AuthController.php`, `views/profile/index.php`, nouvelle migration | ↪ plus tard |
 
 ---
 
-## 6. Tests & assurance qualité 🟠
+## 3. Stockage des données (base MySQL)
 
-C'est le principal écart restant avec une pratique professionnelle (votre §16 le reconnaît).
-
-- [x] 🟠 **[moyen] — PHPUnit** (**sous accord tuteur**) : premiers tests unitaires sur la logique métier — calcul `total_price`, `end_date` (§1.2), `available` (§1.1), résiliation, hachage des codes. — ✅ J2 avec un lanceur maison à la place de PHPUnit ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md))
-- [x] 🟠 **[moyen] — Tests d'intégration** des parcours : inscription → `/verify` → location → résiliation ; mot de passe oublié ; 2FA. — ✅ J2 (`tests/JourneyTest.php`)
-- [x] 🟠 **[simple] — Base de test isolée** (base dédiée ou SQLite en mémoire) avec rollback entre tests.
-- [x] 🟠 **[simple] — Couverture de code** mesurée, seuil réaliste sur le cœur métier (ex. 60 %). Optionnel : CI GitHub Actions (runners hébergés — **rien à installer en local**, pas de Docker) affichant le taux. — ✅ J2 : 82,6 % de `src/`, seuil 60 % (`bin\coverage.bat`) ; CI GitHub Actions
-- [ ] 🟡 **[complexe] — Tests de bout en bout** (Playwright **sous accord tuteur**) : parcours de location, bascule de thème, navigation clavier. — écarté (dépendance) ; les parcours sont rejoués par HTTP dans `JourneyTest`
-- [x] 🟡 **[simple] — Fixtures** pour générer utilisateurs/serveurs/locations de test. — ✅ J2 (`createUser()`, `loggedIn()`, `knownCode()`)
-
-**Critère d'acceptation :** une commande unique lance toute la suite ; une régression sur le calcul de prix, le stock ou l'auth fait échouer l'intégration continue.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 3.1 | **Migrations versionnées** à la place du `schema.sql` destructif | P0 | complexe | `bin\migrate.bat` met à jour une base existante sans perte de données ; `rollback` annule la dernière migration | `bin/migrate.php`, `src/Migrator.php`, `database/migrations/` | ✅ J2 ([ADR 0008](docs/adr/0008-migrations-sql-maison.md)) |
+| 3.2 | **Données de démonstration séparées** du schéma | P0 | simple | `bin\migrate.bat seed` ajoute les offres ; les migrations n'en contiennent aucune | `database/seed.sql` | ✅ J2 |
+| 3.3 | **Index** sur les colonnes de jointure et de filtre, vérifiés avec `EXPLAIN` | P1 | simple | `EXPLAIN` des requêtes principales utilise un index | migration `002` | ✅ J2 |
+| 3.4 | **Sauvegarde et restauration locales** avec `mysqldump` (fourni par WAMP) | P1 | simple | `bin\backup.bat` crée un fichier dans `backups/` ; une restauration sur une base vide retrouve les données | `bin/backup.bat`, `bin/restore.bat`, `.gitignore` | ↪ J4 (= 9.4) |
+| 3.5 | **Suppression d'un utilisateur maîtrisée** (sort des locations) | P1 | simple | Voir 8.4 | `database/migrations/` | ↪ J5 |
+| 3.6 | **Purge des données périmées** (codes expirés, tentatives de connexion, comptes non vérifiés) par script lancé à la main ou par le Planificateur de tâches Windows | P2 | simple | Après `bin\purge.bat`, plus aucun code expiré dans `verification_codes` | `bin/purge.bat`, `bin/purge.php` | ↪ J5 |
 
 ---
 
-## 7. Front-end & UX 🟠
+## 4. Qualité du code
 
-- [ ] 🔴 **[moyen] — Sortir Tailwind du CDN navigateur.** `@tailwindcss/browser` compile dans le navigateur du visiteur : coût de performance, flash de style, dépendance à jsDelivr, et **incompatible avec une CSP stricte** (§2). Produisez un **CSS statique purgé** à l'aide du **CLI autonome Tailwind** (un seul exécutable Windows, **sans Node, sans Docker, sans serveur** — **sous accord tuteur**) et référencez-le depuis `public/assets/`. Sans accord, conservez le CDN mais documentez la limite et affaiblissez la CSP en conséquence.
-- [ ] 🟠 **[simple] — Optimisation des polices/icônes** : `preconnect`, préchargement des polices réellement utilisées, sous-ensemble de Material Symbols, cache long (`Cache-Control`) avec hash dans le nom de fichier.
-- [ ] 🟠 **[simple] — SEO & partage social** : `title`/`meta description` uniques par page, Open Graph / Twitter Cards, `sitemap.xml`, `robots.txt`, données structurées JSON-LD `Product`/`Offer` avec prix.
-- [ ] 🟠 **[moyen] — Accessibilité WCAG 2.1 AA** : contraste des deux thèmes (à valider chiffres à l'appui), focus visible, `aria-*` des composants custom, `label` associés, `alt` des images. Votre §13.5 est un bon départ à auditer.
-- [ ] 🟡 **[simple] — États d'interface** charger/vide/erreur/succès sur chaque écran (aujourd'hui surtout succès/erreur via `data-form-*`).
-- [ ] 🟡 **[simple] — PWA** (manifest + service worker prudent) et respect de `prefers-reduced-motion` (déjà bien pris en compte).
-- [ ] 🟡 **[moyen] — Internationalisation** : externaliser les libellés FR (le site est très textuel) et préparer une seconde langue ; formats de date/devise selon la locale.
-- [ ] 🟡 **[simple] — Cohérence du design system** : documenter les composants (`.btn`, `.card`, `.status-dot`…) et les tokens dans un mini « design system » de référence.
-
-**Critère d'acceptation :** Lighthouse (mobile) ≥ 90 en Performance, Accessibilité et SEO sur `/` et `/servers` ; aucun CLS visible.
-
----
-
-## 8. Conformité juridique & RGPD 🔴
-
-Tout site professionnel qui collecte des données personnelles doit s'y conformer — le RGPD s'applique indépendamment du caractère simulé du paiement.
-
-- [ ] 🔴 **[simple] — Mentions légales, CGV/CGU et politique de confidentialité** accessibles depuis le footer.
-- [ ] 🔴 **[simple] — Bandeau de consentement cookies** si vous ajoutez de l'analytique (refus aussi simple que l'acceptation).
-- [ ] 🔴 **[simple] — Registre des traitements** : données, finalités, durées, destinataires (Mailjet = sous-traitant).
-- [ ] 🔴 **[simple] — Droit à l'effacement** : un parcours « supprimer mon compte » qui efface réellement les données personnelles, avec confirmation ; ne conserve ensuite que l'historique de location strictement nécessaire.
-- [ ] 🟠 **[simple] — Durées de conservation** et purge automatique (codes, logs, comptes inactifs).
-- [ ] 🟠 **[simple] — Aucune donnée sensible dans les e-mails** (codes, jetons) ; mention du sous-traitant Mailjet.
-
-**Critère d'acceptation :** la suppression de compte efface les données personnelles (vérifiable en base) en ne conservant que l'historique de location strictement nécessaire.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 4.1 | **Journal applicatif** avec niveaux et contexte (logger maison inspiré de PSR-3) | P1 | simple | Les erreurs et e-mails non envoyés apparaissent dans `logs/app-AAAA-MM-JJ.log` | `src/Logger.php` | ✅ J2 |
+| 4.2 | **Gestion d'erreurs unifiée** : un seul gestionnaire et une page 500 | P1 | simple | Voir 2.6 | `public/index.php` | ✅ J2 (exceptions typées écartées, [ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md)) |
+| 4.3 | **Enum PHP** pour les motifs de code (`register`, `login`, `reset_password`) | P2 | simple | Plus aucune de ces chaînes en dur dans les contrôleurs | `src/Models/VerificationPurpose.php` | ✅ J2 |
+| 4.4 | **Décisions d'architecture (ADR)** écrites | P2 | simple | `docs/adr/` contient une fiche par décision importante | `docs/adr/` | ✅ J2 (8 fiches) |
+| 4.5 | **Analyse statique PHPStan et style PSR-12** *(sous accord du professeur)* | P1 | simple | — | — | ⛔ zéro dépendance ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) |
+| 4.6 | **Objets de transfert typés** pour les entrées | P1 | simple | — | — | ⛔ ([ADR 0007](docs/adr/0007-erreurs-par-retour-anticipe.md)) |
+| 4.7 | **Composer** pour l'autoload *(sous accord du professeur)* | P2 | moyen | — | — | ⛔ ([ADR 0001](docs/adr/0001-php-natif-sans-framework.md)) |
 
 ---
 
-## 9. Robustesse & bonnes pratiques d'exploitation 🟠
+## 5. API et conventions
 
-> 🖥️ **Hors périmètre TP :** aucune installation de serveur web réel, de VPS, de Nginx/PHP-FPM ni de Docker. Le site continue de tourner sous **WAMP**. Cette section regroupe donc des **pratiques locales testables** et de la **documentation de mise en ligne**, pas de l'administration d'infrastructure.
-
-- [ ] 🟠 **[simple] — Configuration par environnement.** Distinguez `config/config.dev.php` (erreurs affichées) de `config/config.prod.php` (erreurs masquées, logs uniquement, **mode « production » simulé**), sélectionnée par une variable. Les deux tournent sur le même WAMP.
-- [ ] 🟠 **[simple] — Endpoint `GET /health`** (hors `/api`) qui vérifie la connexion PDO et l'API Mailjet, et renvoie un statut simple. Testable en local ; c'est le point d'entrée de toute supervision future.
-- [x] 🟠 **[simple] — Journalisation structurée et rotation.** Écrivez les logs dans `logs/app.log` (au lieu du `php_error.log` de WAMP) avec niveaux et dates, et prévoyez une rotation simple (fichier par jour). — ✅ J2 (`logs/app-AAAA-MM-JJ.log`)
-- [ ] 🟠 **[simple] — Sauvegardes locales scriptées.** Script `.bat` lançant `mysqldump` (inclus dans WAMP) vers `backups/`, avec rétention de N jours, lancé par le **Planificateur de tâches Windows** ; **procédure de restauration testée**.
-- [ ] 🟠 **[simple] — Préparation HTTPS.** Documentez la marche à suivre pour activer HTTPS (cookie `Secure`, HSTS, redirection HTTP→HTTPS) **sans l'appliquer en local** : le code doit être prêt, l'activation restant un choix d'hébergement futur.
-- [ ] 🟡 **[simple] — Checklist de mise en ligne** (documentation) : prérequis, configuration, import du schéma, variables de config, vérifications, **rollback manuel**. C'est le substitut local au « déploiement automatisé ».
-- [ ] 🟡 **[simple] — Plan de reprise (documentaire)** : RTO/RPO visés, procédure d'incident, contact.
-- [x] 🟡 **[simple] — CI légère (optionnel).** GitHub Actions (runners hébergés) pour lint + tests à chaque `push` : **aucune installation locale requise**, donc compatible avec le cadre TP. — ✅ J2 (`.github/workflows/tests.yml`)
-
-**Critère d'acceptation :** le site se réinstalle sur un WAMP vierge en suivant uniquement la checklist documentée, la sauvegarde/restauration fonctionne, et le code est prêt pour HTTPS sans modification ultérieure.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 5.1 | **Versionner l'API** sous `/api/v1/…` | P1 | simple | `GET /api/v1/servers` répond ; le front utilise les nouvelles URL ; les tests passent | `routes/api.php`, `public/index.php`, `public/assets/js/app.js`, `tests/*` | |
+| 5.2 | **Format d'erreur homogène** `{"error": {"code": "...", "message": "..."}}` | P1 | simple | Toutes les réponses d'erreur de l'API ont ce format (test) | `src/helpers.php`, `src/Controllers/*`, `public/assets/js/app.js` | |
+| 5.3 | **Pagination et tri** sur `/api/servers` et `/api/rentals` (`?page=`, `?per_page=`, `?sort=`) | P1 | simple | `?page=2&per_page=2` renvoie les éléments 3 et 4 | `src/Models/Server.php`, `src/Models/Rental.php`, `src/Controllers/*` | |
+| 5.4 | **Pas de double location** sur double clic (en-tête `Idempotency-Key`) | P1 | moyen | Deux POST avec la même clé ne créent qu'une location | `src/Controllers/RentalController.php`, `public/assets/js/app.js`, nouvelle migration | |
+| 5.5 | **Limiter le débit** aussi sur inscription, mot de passe oublié et location | P2 | simple | Au-delà du seuil, réponse 429 | `src/Controllers/AuthController.php`, `src/Controllers/RentalController.php` | |
+| 5.6 | **Description OpenAPI** de l'API (`docs/openapi.yaml`, écrit à la main) | P2 | moyen | Le fichier décrit tous les endpoints de `routes/api.php` | `docs/openapi.yaml` | |
 
 ---
 
-## 10. Modélisation métier avancée (simulations) 🟡
+## 6. Tests et assurance qualité
 
-Spawnly reste aujourd'hui une démonstration : paiement fictif et adresse de connexion simulée. Cette section propose de **modéliser proprement** ces mécanismes — toujours en **simulation**, toujours **sur WAMP**. On ne cherche pas à ouvrir un service commercial, mais à porter le code au niveau d'une architecture métier professionnelle.
-
-> 🔒 **Interdit dans le cadre du TP : tout paiement en ligne réel.** Un étudiant ne peut pas légalement recourir au système bancaire. Sont donc **proscrits** : toute passerelle de paiement (Stripe, PayPal, Mollie…), y compris en mode test, toute clé d'API bancaire, toute saisie de données de carte et tout prélèvement. L'objectif est une **simulation de paiement** techniquement soignée, sans aucune transaction financière.
-
-> 🧪 **Faisabilité en local — à lire avant de commencer.** Toutes les opérations ci-dessous sont **déclenchables et vérifiables sur un simple WAMP**, sans service payant, sans serveur externe et sans dépendance non validée :
-> - le mode simulation est piloté par **une constante de configuration** (ex. `payment.mode = 'simulation'`) ;
-> - les e-mails passent par le `Mailer` existant : **sans clé Mailjet, leur contenu est écrit dans un log** (mécanisme déjà en place) — donc entièrement testable sans boîte mail ;
-> - les traitements différés (relances, expiration, renouvellement) s'exécutent via un **script PHP lancé à la main** ou par le **Planificateur de tâches Windows** ;
-> - **aucune** opération ne dépend d'une passerelle bancaire, d'un panel d'hébergement, d'un serveur de jeu réel ou d'une librairie PDF.
-
-- [ ] 🟠 **[complexe] — Module de paiement simulé, propre et testable.** Créer les tables `orders` / `payments` (montant, devise, statut, référence interne, horodatage) et un `PaymentService` qui **simule** le cycle : création d'un ordre → paiement → confirmation → échec/remboursement. **Aucune donnée bancaire, aucun appel à un prestataire, aucun numéro de carte.**
-- [ ] 🟠 **[moyen] — Machine à états explicite des paiements** (`pending → paid → refunded` / `failed` / `expired`), transitions contrôlées côté serveur, journalisation des changements et **idempotence** (une commande ne peut être payée deux fois). L'état `expired` est **calculé à la lecture** (aucune tâche planifiée obligatoire). En lien direct avec §1.1.
-- [ ] 🟠 **[simple] — Abstraction « passerelle ».** Définir une interface `PaymentGatewayInterface` (créer, confirmer, rembourser) avec une implémentation `SimulatedGateway`. Le code doit être **prêt à recevoir une vraie passerelle plus tard, sans qu'elle soit implémentée** (pas de clé, pas d'appel réseau).
-- [ ] 🟠 **[simple] — Simulation des cas d'échec et de remboursement.** Prévoir un mode « paiement refusé » (déclencheur de démo) pour tester les chemins d'erreur, ainsi qu'un parcours de remboursement simulé.
-- [ ] 🟡 **[simple] — Endpoint de confirmation interne (au lieu d'un « webhook »).** Une route de simulation (ex. `POST /api/payments/{id}/confirm`) fait passer une commande de `pending` à `paid`, déclenchable depuis l'interface **ou** par un simple `curl` en local. Aucun service externe, aucun appel entrant à sécuriser.
-- [ ] 🟠 **[moyen] — Reçu imprimable (sans dépendance PDF).** Une vue HTML dédiée au reçu (numérotation séquentielle, mentions structurées) avec une feuille de style `@media print` : l'export PDF se fait par l'**impression du navigateur**. **Aucune librairie PDF requise.** Un export PDF côté serveur reste **optionnel et sous accord tuteur**.
-- [ ] 🟠 **[simple] — Cycle de vie des locations (simulé).** Renouvellement simulé (réémission d'un ordre de paiement), rappel avant échéance, résiliation en fin de période (et non immédiate si déjà réglée), statuts (actif, en retard, expiré, résilié). Les transitions différées sont **déclenchables manuellement** ou par script planifié.
-- [ ] 🟠 **[moyen] — Provisioning simulé des serveurs (abstraction d'intégration).** Modéliser un cycle de vie de serveur (`creating → running → suspended → deleted`) stocké en base, derrière une interface `ProvisioningServiceInterface` et une implémentation `SimulatedProvisioner` qui génère l'adresse de connexion. **Aucun panel, aucun serveur de jeu lancé** ; l'interface reste prête à recevoir une vraie API d'hébergeur plus tard, sans être implémentée. C'est **la** fonctionnalité qui distingue une véritable modélisation métier d'une simple maquette.
-- [ ] 🟠 **[complexe] — Back-office d'administration** : gestion du catalogue/plans/stock/clients/locations, recherche, filtres, **journal d'actions** et **rôles/permissions (RBAC)** (une colonne `role` sur `users` suffit). Indispensable pour une exploitation professionnelle, même en démonstration.
-- [ ] 🟡 **[moyen] — Notifications.** E-mails transactionnels (échéance, reçu, incident) et préférences par utilisateur, envoyés par le `Mailer` existant ; **sans clé Mailjet, le contenu est journalisé** — donc testable sans boîte mail.
-- [ ] 🟡 **[moyen] — Support client** : tickets ou formulaire de contact tracé en base, avec historique par client et délai de réponse visé.
-- [ ] 🟡 **[moyen] — Tableau de bord d'activité** : volume de locations, taux de conversion, taux de résiliation (churn) et locations actives — calculés par de simples requêtes SQL d'agrégation sur les données simulées.
-- [ ] 🟡 **[simple] — Statut simulé des serveurs** (états du cycle de vie provisionné) et page de statut **consultable en local**.
-- [ ] 🟡 **[moyen] — API authentifiée par clé (testable en local).** Clés d'API stockées en base et **quota par clé** (compteur), pour qu'un client externe (script, `curl` ou Postman) consomme l'API. Aucune inscription de partenaire réelle.
-- [ ] 🟡 **[simple] — Relances d'échéance.** Script PHP envoyant les rappels J-7 et J-1, **exécuté à la main ou planifié** ; envois via le `Mailer` (avec repli en journal).
-
-**Critère d'acceptation :** le parcours complet (location → paiement simulé → reçu → cycle de vie simulé du serveur → résiliation) se déroule **de bout en bout sur un WAMP**, déclenché par des actions utilisateur ou un script lancé localement, **sans aucun service externe payant, sans transaction financière, sans serveur de jeu réel et sans nouvelle dépendance**.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 6.1 | **Tests unitaires** de la logique métier (prix, dates, stock, codes) avec un lanceur maison | P1 | moyen | `bin\test.bat` affiche tous les tests au vert | `tests/run.php`, `tests/*Test.php` | ✅ J2 (sans PHPUnit, [ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) |
+| 6.2 | **Tests des parcours** : inscription → vérification → location → résiliation ; mot de passe oublié ; 2FA | P1 | moyen | `tests/JourneyTest.php` passe | `tests/JourneyTest.php` | ✅ J2 |
+| 6.3 | **Base de test isolée** | P1 | simple | Les tests utilisent `game_hosting_test` et ne touchent pas `game_hosting` | `config/config.test.php` | ✅ J2 |
+| 6.4 | **Couverture de code** mesurée (seuil 60 %) et intégration continue GitHub Actions | P1 | simple | `bin\coverage.bat` affiche au moins 60 % ; le badge CI est vert | `bin/coverage.bat`, `.github/workflows/tests.yml` | ✅ J2 (82,6 %) |
+| 6.5 | **Données de test** générées par des fonctions d'aide | P2 | simple | `createUser()`, `loggedIn()` disponibles | `tests/helpers.php` | ✅ J2 |
+| 6.6 | **Tests de bout en bout dans un navigateur** (Playwright, *sous accord du professeur*) | P2 | complexe | — | — | ⛔ dépendance ; parcours rejoués par HTTP |
 
 ---
 
-## 11. Documentation & dossier de projet 🟠
+## 7. Front-end et expérience utilisateur
 
-Votre documentation technique est déjà d'un très bon niveau ; poussez-la et complétez-la.
-
-- [ ] 🔴 **[simple] — Compléter les `TODO` implicites** : mettez à jour §7 (API), §8 (BDD) et §16 (Limites) au fur et à mesure des correctifs de §1.
-- [ ] 🟠 **[simple] — `README.md` autonome** : description, prérequis, installation pas à pas, variables de config, commandes, licence. (Aujourd'hui l'installation vit dans la doc technique.)
-- [ ] 🟠 **[simple] — Diagrammes complémentaires** : schéma d'architecture, MCD/MLD de la base (§8 a déjà un `erDiagram` — ajouter un MLD relationnel), diagrammes de séquence (déjà bons en §4/§9), cycle d'une requête versionné.
-- [ ] 🟠 **[simple] — Guide utilisateur** (louer, gérer, résilier) et **guide administrateur** (back-office, support, modération).
-- [ ] 🟠 **[simple] — `CHANGELOG.md`** (Keep a Changelog) + versionnage SemVer de Spawnly.
-- [ ] 🟡 **[simple] — `CONTRIBUTING.md`**, `LICENSE`, `SECURITY.md` (procédure de signalement).
-- [ ] 🟡 **[simple] — Dossier portfolio** : contexte, besoins, choix techniques justifiés, difficultés résolues (le débordement de date, la survente, l'anti-énumération…), indicateurs de qualité. Précieux pour votre poursuite d'études.
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 7.1 | **Générer le CSS Tailwind à l'avance** avec l'exécutable Windows autonome de Tailwind (sans Node), au lieu du script CDN *(accord obtenu)* | P0 | moyen | `public/assets/css/app.css` existe ; plus de script jsDelivr dans `layout.php` ; la CSP n'autorise plus `unsafe-inline` pour les styles ; l'affichage est identique | `views/layout.php`, `public/assets/css/`, `public/index.php`, `bin/css.bat` | |
+| 7.2 | **Polices et icônes optimisées** (`preconnect`, préchargement, cache) | P1 | simple | Le panneau Réseau (F12) montre les polices chargées une seule fois et mises en cache | `views/layout.php` | |
+| 7.3 | **Référencement (SEO)** : titre et description uniques par page, Open Graph, `robots.txt`, `sitemap.xml` | P1 | simple | Chaque page a un `<title>` et une `<meta name="description">` différents | `views/*.php`, `views/layout.php`, `public/robots.txt`, `public/sitemap.xml` | |
+| 7.4 | **Accessibilité** (niveau WCAG 2.1 AA) : contraste, focus visible, `label`, `aria-*`, `alt` | P1 | moyen | Lighthouse (intégré à Chrome, F12) donne au moins 90 en Accessibilité sur `/` et `/servers` | `views/**/*.php`, `views/layout.php` | |
+| 7.5 | **États d'interface** : chargement, liste vide, erreur, succès sur chaque écran | P2 | simple | Un compte sans location voit un message « aucune location » | `views/rentals/index.php`, `public/assets/js/app.js` | |
+| 7.6 | **Respect de `prefers-reduced-motion`** et manifeste d'application (PWA) | P2 | simple | Avec « réduire les animations » activé dans Windows, l'accueil n'anime plus | `public/assets/js/home.js`, `public/manifest.json` | |
+| 7.7 | **Libellés externalisés** pour préparer une seconde langue | P2 | moyen | Les textes d'une page viennent d'un fichier `lang/fr.php` | `lang/fr.php`, `views/*` | |
+| 7.8 | **Mini design system documenté** (`.btn`, `.card`, `.status-dot`…) | P2 | simple | Une section de la documentation montre chaque composant | `DOCUMENTATION.md` | |
 
 ---
 
-## 12. Séquencement recommandé (jalons)
+## 8. Conformité et RGPD
 
-| Jalon | Contenu | Priorités | Complexité |
-|---|---|---|---|
-| **J1 — Robustesse** | Correctifs §1 (transaction stock, dates, fuseaux, cookie, anti-brute-force) | §1 | moyen |
-| **J2 — Socle qualité** | Lint, PHPStan, PHPUnit, CI, en-têtes, CSRF, Argon2id | §2, §3, §4, §6 | complexe |
-| **J3 — Front & API pro** | Build Tailwind local, progressive enhancement, SEO/a11y, versionnement API, pagination | §5, §7 | complexe |
-| **J4 — Exploitation locale** | Config dev/prod, en-têtes, logs, sauvegardes/restauration, checklist de mise en ligne (documentation) | §9 | moyen |
-| **J5 — Conformité** | CGV, confidentialité, RGPD, suppression de compte, purges | §8 | moyen |
-| **J6 — Modélisation métier** | Simulation de paiement, provisioning simulé, reçus, back-office, notifications | §10 | complexe |
-| **J7 — Rayonnement** | Documentation complète, guides, dossier portfolio | §11 | moyen |
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 8.1 | **Mentions légales, CGU/CGV et politique de confidentialité**, liées depuis le pied de page | P0 | simple | Les trois pages s'ouvrent depuis le pied de page de chaque page | `views/legal/*.php`, `views/layout.php`, `routes/web.php`, `src/Controllers/PageController.php` | |
+| 8.2 | **Registre des traitements** : données, finalités, durées, destinataires (Mailjet = sous-traitant) | P0 | simple | Le registre existe (`docs/registre-traitements.md`) et couvre comptes, locations, journaux | `docs/registre-traitements.md` | |
+| 8.3 | **Bandeau cookies** — seulement si un outil de statistiques est ajouté | P0 | simple | Aujourd'hui : seul le cookie de session existe (exempté) ; à vérifier dans F12 → Application | — | sans objet tant qu'aucun traceur n'est ajouté |
+| 8.4 | **Supprimer mon compte** : efface les données personnelles, conserve l'historique de location anonymisé | P0 | moyen | Après suppression, l'e-mail et le nom n'existent plus en base ; les locations restent sans lien vers la personne | `src/Controllers/ProfileController.php`, `src/Models/User.php`, `views/profile/index.php`, nouvelle migration | |
+| 8.5 | **Durées de conservation** définies et appliquées par la purge (3.6) | P1 | simple | Les durées sont écrites dans le registre ; la purge les applique | `docs/registre-traitements.md`, `bin/purge.php` | |
+| 8.6 | **E-mails sans donnée inutile** et mention de Mailjet dans la politique de confidentialité | P1 | simple | Relecture des 4 modèles d'e-mail ; Mailjet cité dans la politique | `views/emails/*.php`, `views/legal/privacy.php` | |
+
+---
+
+## 9. Exploitation locale (sur WAMP)
+
+> Aucune installation de serveur. Ces actions sont des **pratiques testables en local** et de la **documentation**.
+
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 9.1 | **Mode développement / production** choisi dans la configuration (`'env' => 'dev'` ou `'prod'`) | P1 | simple | En `prod`, une erreur PHP n'affiche rien à l'écran et est écrite dans `logs/` | `config/config.example.php`, `src/bootstrap.php` | |
+| 9.2 | **Page `GET /health`** qui vérifie la connexion à la base | P1 | simple | `http://localhost/cfai/health` répond `{"status":"ok"}` ; base arrêtée : code 503 | `routes/web.php`, `src/Controllers/PageController.php` | |
+| 9.3 | **Journal par jour** dans `logs/` | P1 | simple | Un fichier `logs/app-AAAA-MM-JJ.log` par jour | `src/Logger.php` | ✅ J2 |
+| 9.4 | **Sauvegardes scriptées** (`mysqldump`, rétention de N jours, Planificateur de tâches Windows) et **restauration testée** | P1 | simple | Voir 3.4 ; la procédure est écrite dans la documentation | `bin/backup.bat`, `bin/restore.bat`, `DOCUMENTATION.md` | ↪ J4 |
+| 9.5 | **Préparation HTTPS documentée** (cookie `Secure`, HSTS) sans l'activer en local | P1 | simple | La documentation décrit les étapes ; le code bascule déjà `Secure` en HTTPS (1.4) | `DOCUMENTATION.md` | |
+| 9.6 | **Procédure de réinstallation** sur un WAMP vierge | P2 | simple | Une autre personne réinstalle le site en suivant uniquement la procédure | `README.md` | |
+| 9.7 | **Plan de reprise documenté** : que faire si la base est perdue, combien de données on accepte de perdre | P2 | simple | Section dédiée dans la documentation | `DOCUMENTATION.md` | |
+| 9.8 | **Intégration continue** (GitHub Actions : lint + tests à chaque `push`, rien à installer) | P2 | simple | Onglet Actions du dépôt : exécution verte | `.github/workflows/tests.yml` | ✅ J2 |
+
+---
+
+## 10. Fonctions métier simulées
+
+> 🔒 **Interdit : tout paiement réel**, y compris une passerelle en mode test, toute clé bancaire et toute saisie de carte. On **simule** le cycle d'un paiement en base.
+>
+> 🧪 Tout est vérifiable sur WAMP : le mode simulation est une valeur de configuration, les e-mails sans clé Mailjet sont écrits dans `logs/`, les traitements différés sont des scripts lancés à la main ou par le Planificateur de tâches Windows.
+
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 10.1 | **Commande et paiement simulés** : tables `orders` / `payments`, cycle commande → paiement → confirmation | P1 | complexe | Une location crée une commande `pending` ; le bouton « Payer (simulation) » la passe à `paid` ; aucune donnée bancaire saisie | nouvelle migration, `src/Models/Order.php`, `src/Controllers/RentalController.php`, `views/rentals/show.php` | ↪ J6 |
+| 10.2 | **États de paiement contrôlés** (`pending → paid → refunded`, `failed`, `expired`) ; une commande ne se paie qu'une fois | P1 | moyen | Payer deux fois la même commande renvoie une erreur 409 (test) | `src/Models/Order.php`, `tests/` | ↪ J6 |
+| 10.3 | **Cas d'échec et remboursement simulés** (bouton de démonstration « paiement refusé ») | P1 | simple | La commande passe à `failed` puis peut être remboursée (`refunded`) | `src/Controllers/RentalController.php`, `views/rentals/show.php` | ↪ J6 |
+| 10.4 | **Reçu imprimable** en HTML avec `@media print` (PDF via « Imprimer » du navigateur, sans librairie) | P1 | moyen | Ctrl+P sur `/rentals/{id}/receipt` produit un reçu propre et numéroté | `views/rentals/receipt.php`, `routes/web.php` | ↪ J6 |
+| 10.5 | **Cycle de vie des locations** : actif, en retard, expiré, résilié ; renouvellement simulé | P1 | simple | Une location dont la date de fin est passée s'affiche « expirée » | `src/Models/Rental.php`, `views/partials/rental-status.php` | ↪ J6 |
+| 10.6 | **Création de serveur simulée** (`creating → running → suspended → deleted`) avec adresse de connexion générée | P1 | moyen | Après paiement simulé, le serveur passe à `running` et affiche son adresse | nouvelle migration, `src/Models/Rental.php`, `views/rentals/show.php` | ↪ J6 |
+| 10.7 | **Back-office** : colonne `role` sur `users`, gestion du catalogue, du stock et des locations, lecture du journal d'audit | P1 | complexe | Un compte `admin` voit `/admin` ; un compte normal reçoit une erreur 403 | nouvelle migration, `src/Controllers/AdminController.php`, `views/admin/*` | ↪ J6 |
+| 10.8 | **Rappels d'échéance** (J-7, J-1) par script, via le `Mailer` existant | P2 | simple | `bin\reminders.bat` écrit les rappels dans `logs/` (sans clé Mailjet) | `bin/reminders.php`, `views/emails/reminder.php` | |
+| 10.9 | **Formulaire de contact** enregistré en base | P2 | moyen | Un message envoyé apparaît dans le back-office | nouvelle migration, `views/contact.php` | |
+| 10.10 | **Tableau de bord** : locations actives, résiliations, chiffre d'affaires simulé (requêtes SQL d'agrégation) | P2 | moyen | Les chiffres affichés correspondent à un `COUNT`/`SUM` fait à la main dans phpMyAdmin | `src/Controllers/AdminController.php`, `views/admin/dashboard.php` | |
+| 10.11 | **Page de statut** des serveurs simulés | P2 | simple | `/status` liste les serveurs et leur état | `views/status.php`, `routes/web.php` | |
+
+---
+
+## 11. Documentation
+
+| # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
+|---|---|---|---|---|---|---|
+| 11.1 | **Tenir à jour** § 7 API, § 8 Base et § 16 Limites à chaque correctif | P0 | simple | Chaque jalon met à jour `DOCUMENTATION.md` dans le même commit | `DOCUMENTATION.md` | ✅ J1, J2 (en continu) |
+| 11.2 | **`README.md` autonome** : description, prérequis, installation, commandes | P1 | simple | Le README suffit pour installer le site | `README.md` | |
+| 11.3 | **Schémas** : architecture, modèle de la base (MCD/MLD) | P1 | simple | Les schémas s'affichent sur GitHub (Mermaid) | `DOCUMENTATION.md` | |
+| 11.4 | **Guide utilisateur** (louer, gérer, résilier) et **guide administrateur** | P1 | simple | Un camarade loue un serveur en suivant le guide | `docs/guide-utilisateur.md`, `docs/guide-admin.md` | |
+| 11.5 | **`CHANGELOG.md`** et numéro de version | P1 | simple | Chaque jalon a son entrée | `CHANGELOG.md` | |
+| 11.6 | **`SECURITY.md`, `LICENSE`, `CONTRIBUTING.md`** | P2 | simple | Fichiers présents à la racine | racine du dépôt | |
+| 11.7 | **Dossier portfolio** : contexte, choix, difficultés résolues (survente, dates, anti-énumération) | P2 | simple | Document de 2 à 4 pages | `docs/portfolio.md` | |
+
+---
+
+## 12. Séquencement par jalons
+
+Du plus urgent au moins urgent. Un jalon n'est commencé qu'après validation du précédent.
+
+| Jalon | Contenu | Actions | Priorités | Statut |
+|---|---|---|---|---|
+| **J1 — Robustesse** | Survente, dates, fuseaux, cookie, anti-brute-force, formulaires sans JS | 1.1 → 1.10 | P0, P1 | ✅ |
+| **J2 — Socle qualité** | Tests, lint, CI, CSRF, Argon2id, en-têtes, migrations, journal, ADR | 2.1 → 2.7, 3.1 → 3.3, 4.1 → 4.4, 6.x | P0, P1 | ✅ |
+| **J3 — Front et API** | CSS Tailwind généré, SEO, accessibilité, API versionnée et paginée | 7.1 → 7.4, 5.1 → 5.4 | **P0** (7.1), P1 | à faire |
+| **J4 — Exploitation locale** | Mode dev/prod, `/health`, sauvegardes, préparation HTTPS | 9.1 → 9.5, 3.4 | P1 | à faire |
+| **J5 — Conformité** | Pages légales, registre, suppression de compte, purges | 8.1 → 8.6, 3.5, 3.6 | **P0**, P1 | à faire |
+| **J6 — Métier simulé** | Paiement simulé, reçus, cycle de vie, back-office | 10.1 → 10.7 | P1 | à faire |
+| **J7 — Documentation** | README, schémas, guides, changelog, portfolio | 11.2 → 11.7 | P1, P2 | à faire |
+
+Les actions P2 non citées sont faites ensuite, au choix.
 
 ---
 
 ## 13. Indicateurs de réussite
 
-- [ ] 🔴 Section « Limites connues » vidée de tout point 🔴/🟠 non traité ou reporté avec justification.
-- [ ] 🔴 Zéro secret dans le dépôt ; scan de vulnérabilités sans faille haute ; CSP active.
-- [x] 🟠 Couverture de tests ≥ 60 % sur le cœur métier ; CI verte ; tests sur transactions et dates. — ✅ J2 (82,6 %, CI GitHub Actions verte)
-- [ ] 🟠 Lighthouse ≥ 90 (Performance, Accessibilité, SEO) sur les pages clés.
-- [ ] 🟠 Parcours complet testé : inscription → **paiement simulé** → **provisioning simulé** → reçu → résiliation (sans transaction ni serveur réel).
-- [ ] 🟠 Réinstallation sur un WAMP vierge reproductible, en suivant uniquement la checklist documentée.
-- [ ] 🟡 Page de statut publique + tableau de bord d'activité opérationnels.
+- [ ] Section « Limites connues » sans point P0/P1 non traité ou non justifié.
+- [x] Aucun secret dans le dépôt.
+- [ ] CSP active **sans** `unsafe-inline` (après 7.1).
+- [x] Couverture des tests ≥ 60 % ; CI verte. — ✅ J2 (82,6 %)
+- [ ] Lighthouse ≥ 90 (Performance, Accessibilité, SEO) sur `/` et `/servers`.
+- [ ] Parcours complet sur WAMP : inscription → paiement simulé → serveur simulé → reçu → résiliation.
+- [ ] Réinstallation sur un WAMP vierge en suivant uniquement la procédure.
 
 ---
 
-Bon courage, Olivier. Votre savoir-faire technique n'est pas en cause : vous maîtrisez déjà PHP natif, PDO, la gestion de session, le front sans framework. Ce qui vous manque pour passer au niveau professionnel relève de **l'ingénierie** (tests, lint, transactions, exploitation locale, conformité) et de **la profondeur métier** (simulation de paiement, provisioning simulé, back-office). Traitez les jalons dans l'ordre, documentez chaque décision, et vous transformerez une excellente application d'étudiant en une architecture digne d'un véritable hébergeur — **qui continue de tourner sur WAMP**.
+## Glossaire
 
-*Feuille de route établie à partir de la documentation complète fournie par l'étudiant (`DOCUMENTATION.md`, 16 sections) et de ses propres règles (`AGENTS.md`). Cadre d'exécution : **WAMP en local (TP)** — aucun serveur web réel, VPS ni Docker requis. Les points marqués « sous accord tuteur » introduisent une dépendance externe et sont à valider au regard du principe KISS.*
+| Terme | Explication courte |
+|---|---|
+| **ADR** | *Architecture Decision Record* : fiche qui explique une décision technique et pourquoi elle a été prise. |
+| **Amélioration progressive** | Le site fonctionne d'abord en HTML pur ; JavaScript ne fait qu'améliorer le confort. |
+| **API versionnée** | Le numéro dans l'URL (`/api/v1`) permet de changer l'API sans casser les anciens clients. |
+| **Argon2id** | Algorithme moderne pour hacher (transformer de façon irréversible) les mots de passe. |
+| **CI (intégration continue)** | Les tests se lancent automatiquement sur GitHub à chaque envoi de code. |
+| **CSP** | *Content Security Policy* : en-tête qui dit au navigateur quels scripts et styles il a le droit de charger ; limite les failles XSS. |
+| **CSRF** | Attaque où un autre site fait envoyer un formulaire à votre insu ; le jeton CSRF la bloque. |
+| **`EXPLAIN`** | Commande MySQL qui montre comment une requête est exécutée et si elle utilise un index. |
+| **HSTS** | En-tête qui oblige le navigateur à toujours utiliser HTTPS. N'a de sens qu'avec un vrai certificat. |
+| **Idempotence** | Envoyer deux fois la même requête produit le même résultat qu'une seule fois. |
+| **Index** | Structure qui accélère les recherches dans une table, comme l'index d'un livre. |
+| **Lighthouse** | Outil d'audit intégré à Chrome (F12 → Lighthouse) : performance, accessibilité, SEO. |
+| **Lint** | Vérification automatique du code (ici : syntaxe PHP avec `php -l`). |
+| **Machine à états** | Liste des états possibles d'un objet et des passages autorisés entre eux. |
+| **Migration** | Fichier SQL numéroté qui fait évoluer la base pas à pas, et peut être annulé. |
+| **`mysqldump`** | Outil fourni avec MySQL (donc avec WAMP) qui exporte une base dans un fichier SQL. |
+| **Open Graph** | Balises `<meta>` qui contrôlent l'aperçu d'un lien partagé sur les réseaux sociaux. |
+| **OWASP Top 10** | Liste des 10 familles de failles web les plus courantes. |
+| **Pagination** | Renvoyer une liste par pages au lieu de tout d'un coup. |
+| **Planificateur de tâches** | Outil de Windows qui lance un programme à heure fixe (équivalent de `cron`). |
+| **PSR-3 / PSR-12** | Recommandations PHP communes : PSR-3 pour les journaux, PSR-12 pour le style du code. |
+| **PWA** | Site installable comme une application, grâce à un fichier `manifest.json`. |
+| **Rate limiting** | Limiter le nombre de tentatives dans un temps donné (contre la force brute). |
+| **RGPD** | Règlement européen sur la protection des données personnelles. |
+| **Seed** | Données de démonstration chargées dans une base vide. |
+| **SEO** | Référencement : aider les moteurs de recherche à comprendre les pages. |
+| **Transaction** | Groupe de requêtes SQL exécutées « tout ou rien ». `FOR UPDATE` verrouille la ligne pendant ce temps. |
+| **WCAG** | Règles internationales d'accessibilité du web (niveau AA = niveau attendu). |
+
+---
+
+*Plan établi à partir de `DOCUMENTATION.md` et `AGENTS.md`. Cadre : **WAMP en local** ; aucun serveur distant, Docker ni déploiement automatisé ; **paiement uniquement simulé** ; aucune dépendance sans accord du professeur.*
