@@ -15,3 +15,6 @@ $router->get('/reset-password', [PageController::class, 'resetPassword']);
 $router->get('/rentals', [PageController::class, 'rentals']);
 $router->get('/rentals/{id}', [PageController::class, 'rental']);
 $router->get('/profile', [PageController::class, 'profile']);
+$router->get('/legal', [PageController::class, 'legalNotice']);
+$router->get('/terms', [PageController::class, 'terms']);
+$router->get('/privacy', [PageController::class, 'privacy']);

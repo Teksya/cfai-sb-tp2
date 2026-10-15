@@ -28,6 +28,33 @@ return [
         }
     },
 
+    'les pages légales sont publiques et liées depuis le pied de page de chaque page' => function () {
+        $browser = new Browser();
+        $titles = ['/legal' => 'Mentions légales', '/terms' => 'Conditions générales', '/privacy' => 'Politique de confidentialité'];
+
+        foreach ($titles as $path => $title) {
+            $response = $browser->get($path);
+            assertSame(200, $response['status'], $path);
+            assertTrue(str_contains($response['body'], "<title>{$title} · Spawnly</title>"), "Titre attendu sur {$path}.");
+        }
+
+        foreach (['/', '/servers', '/login', '/page-inexistante'] as $page) {
+            $body = $browser->get($page)['body'];
+
+            foreach (array_keys($titles) as $path) {
+                assertTrue(str_contains($body, "href=\"{$path}\""), "Lien {$path} attendu dans le pied de page de {$page}.");
+            }
+        }
+    },
+
+    "la politique de confidentialité cite les sous-traitants et l'unique cookie" => function () {
+        $body = (new Browser())->get('/privacy')['body'];
+
+        foreach (['Mailjet', 'Google Fonts', 'PHPSESSID', 'CNIL'] as $mention) {
+            assertTrue(str_contains($body, $mention), "{$mention} doit figurer dans la politique de confidentialité.");
+        }
+    },
+
     'un visiteur est renvoyé vers la connexion depuis les pages protégées' => function () {
         $browser = new Browser();
 

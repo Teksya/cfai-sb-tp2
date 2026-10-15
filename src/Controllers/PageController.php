@@ -158,4 +158,19 @@ final class PageController
             'user' => User::find((int) Auth::id()),
         ]);
     }
+
+    public function legalNotice(): void
+    {
+        view('legal/notice', ['title' => 'Mentions légales']);
+    }
+
+    public function terms(): void
+    {
+        view('legal/terms', ['title' => 'Conditions générales']);
+    }
+
+    public function privacy(): void
+    {
+        view('legal/privacy', ['title' => 'Politique de confidentialité']);
+    }
 }

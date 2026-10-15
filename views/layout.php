@@ -92,7 +92,12 @@ use App\Auth;
         </div>
         <div class="mx-auto flex max-w-6xl flex-col gap-2 border-x border-t border-line px-4 py-5 text-sm text-faint sm:flex-row sm:justify-between sm:px-8">
             <p>© <?= date('Y') ?> Spawnly · Serveurs de jeux loués au mois</p>
-            <p class="font-mono text-xs">spawnly · v1.0</p>
+            <nav aria-label="Informations légales" class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <a href="<?= e(url('/legal')) ?>" class="hover:text-fg">Mentions légales</a>
+                <a href="<?= e(url('/terms')) ?>" class="hover:text-fg">CGU / CGV</a>
+                <a href="<?= e(url('/privacy')) ?>" class="hover:text-fg">Confidentialité</a>
+                <span class="font-mono text-xs">spawnly · v1.0</span>
+            </nav>
         </div>
     </footer>
 
