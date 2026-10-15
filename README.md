@@ -9,7 +9,10 @@ Bienvenue sur le dépôt de **Spawnly**, un site de location de serveurs de jeux
 | [Ce dépôt](https://github.com/Teksya/cfai-tp2-sb-site) | Le code du site |
 | http://localhost/cfai/ | Le site en local, avec WampServer |
 | [AGENTS.md](AGENTS.md) | Les règles du projet : KISS, sécurité, langue, commits |
-| [database/schema.sql](database/schema.sql) | La base de données et les 6 offres de démo |
+| [database/](database/) | Les migrations de la base et les 6 offres de démo (`seed.sql`) |
+| [DOCUMENTATION.md](DOCUMENTATION.md) | La documentation technique et les limites connues (TP 2bis) |
+| [TODO_LIST.md](TODO_LIST.md) | Le plan d'améliorations P0 / P1 / P2 par jalons (TP 2bis) |
+| [PROMPTS.md](PROMPTS.md) | Les consignes données à l'agent IA (TP 2bis) |
 
 ### 📚 Concept du projet
 
