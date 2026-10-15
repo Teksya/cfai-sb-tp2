@@ -1,0 +1,146 @@
+/* Source de public/assets/css/app.css : regénérer avec bin\css.bat après toute modification ici ou des classes dans views/ et public/assets/js/. */
+@import "tailwindcss" source(none);
+@source "../views";
+@source "../public/assets/js";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant light (&:where([data-theme=light], [data-theme=light] *));
+
+@theme {
+    --font-sans: "Mona Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --color-bg: var(--bg);
+    --color-surface: var(--surface);
+    --color-raised: var(--raised);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-fg: var(--fg);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    --color-accent: var(--accent);
+    --color-ok: var(--ok);
+    --color-warn: var(--warn);
+    --color-danger: var(--danger);
+    --color-violet: var(--violet);
+}
+
+@layer components {
+    .btn {
+        @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors;
+    }
+    .btn-primary {
+        @apply bg-accent text-white hover:bg-accent/85;
+    }
+    .btn-ghost {
+        @apply border border-line-strong text-fg hover:bg-raised;
+    }
+    .btn-danger {
+        @apply border border-line-strong text-danger hover:bg-danger/10;
+    }
+    .card {
+        @apply rounded-xl border border-line bg-surface;
+    }
+    .label {
+        @apply mb-2 block text-sm text-muted;
+    }
+    .input {
+        @apply w-full rounded-lg border border-line-strong bg-bg px-3.5 py-2.5 text-fg placeholder:text-faint focus:border-accent focus:outline-none;
+    }
+    .link {
+        @apply underline decoration-faint underline-offset-4 transition-colors hover:text-fg hover:decoration-accent;
+    }
+    .status-dot {
+        @apply inline-block size-2 shrink-0 rounded-full bg-current;
+        box-shadow: 0 0 10px currentColor;
+    }
+    /* Classe à nous plutôt que .material-symbols-outlined : celle de Google n'est pas dans un layer et écraserait les utilitaires Tailwind (taille, hidden…). */
+    .icon {
+        font-family: "Material Symbols Outlined";
+        font-weight: normal;
+        font-style: normal;
+        font-size: 1.5rem;
+        line-height: 1;
+        display: inline-block;
+        white-space: nowrap;
+        direction: ltr;
+        font-feature-settings: "liga";
+        font-variation-settings: "wght" 300;
+        -webkit-font-smoothing: antialiased;
+    }
+}
+
+:root {
+    color-scheme: dark;
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --raised: #191919;
+    --line: #222222;
+    --line-strong: #303030;
+    --fg: #f5f5f5;
+    --muted: #a3a3a3;
+    --faint: #6b6b6b;
+    --accent: #3d7bfd;
+    --ok: #34d399;
+    --warn: #f5a524;
+    --danger: #fb7185;
+    --violet: #a78bfa;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --raised: #f4f4f5;
+    --line: #e5e5e5;
+    --line-strong: #d4d4d4;
+    --fg: #0a0a0a;
+    --muted: #525252;
+    --faint: #8a8a8a;
+    --accent: #2563eb;
+    --ok: #059669;
+    --warn: #d97706;
+    --danger: #e11d48;
+    --violet: #7c3aed;
+}
+
+@keyframes marquee {
+    to {
+        transform: translateX(-50%);
+    }
+}
+
+@keyframes drift {
+    to {
+        background-position: 160px 160px;
+    }
+}
+
+@keyframes fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+}
+
+html:not(.js) [data-js-only] {
+    display: none;
+}
+
+.js [data-reveal] {
+    opacity: 0;
+    transform: translateY(1.25rem);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.js [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .js [data-reveal] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}

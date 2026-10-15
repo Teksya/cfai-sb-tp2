@@ -45,9 +45,7 @@ $address = strtolower($rental['datacenter']) . '-' . $rental['id'] . '.spawnly.t
                 <span><?= $daysLeft === 0 ? 'se termine aujourd\'hui' : "encore {$daysLeft} jour" . ($daysLeft > 1 ? 's' : '') ?></span>
                 <span><?= e($end->format('d/m/Y')) ?></span>
             </div>
-            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
-                <div class="h-full rounded-full bg-accent" style="width: <?= $progress ?>%"></div>
-            </div>
+            <progress max="100" value="<?= $progress ?>" aria-label="Durée écoulée" class="mt-2 block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-raised [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-accent"><?= $progress ?> %</progress>
         </div>
     <?php endif; ?>
 </section>

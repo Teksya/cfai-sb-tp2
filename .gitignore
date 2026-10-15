@@ -3,3 +3,4 @@ config/config.php
 .vscode/
 .idea/
 logs/
+bin/tailwindcss.exe
