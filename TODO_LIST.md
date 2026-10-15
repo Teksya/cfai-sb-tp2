@@ -143,7 +143,7 @@ Une tâche n'est cochée que si **toutes** ces conditions sont vraies :
 
 | # | Action | Priorité | Complexité | Critère d'acceptation | Fichiers concernés | Statut |
 |---|---|---|---|---|---|---|
-| 7.1 | **Générer le CSS Tailwind à l'avance** avec l'exécutable Windows autonome de Tailwind (sans Node), au lieu du script CDN *(accord obtenu)* | P0 | moyen | `public/assets/css/app.css` existe ; plus de script jsDelivr dans `layout.php` ; la CSP n'autorise plus `unsafe-inline` pour les styles ; l'affichage est identique | `views/layout.php`, `public/assets/css/`, `public/index.php`, `bin/css.bat` | |
+| 7.1 | **Générer le CSS Tailwind à l'avance** avec l'exécutable Windows autonome de Tailwind (sans Node), au lieu du script CDN *(accord obtenu)* | P0 | moyen | `public/assets/css/app.css` existe ; plus de script jsDelivr dans `layout.php` ; la CSP n'autorise plus `unsafe-inline` pour les styles ; l'affichage est identique | `resources/app.css`, `public/assets/css/app.css`, `views/layout.php`, `views/rentals/show.php`, `public/index.php`, `bin/css.bat` | ✅ J3 ([ADR 0009](docs/adr/0009-css-tailwind-genere.md)) |
 | 7.2 | **Polices et icônes optimisées** (`preconnect`, préchargement, cache) | P1 | simple | Le panneau Réseau (F12) montre les polices chargées une seule fois et mises en cache | `views/layout.php` | |
 | 7.3 | **Référencement (SEO)** : titre et description uniques par page, Open Graph, `robots.txt`, `sitemap.xml` | P1 | simple | Chaque page a un `<title>` et une `<meta name="description">` différents | `views/*.php`, `views/layout.php`, `public/robots.txt`, `public/sitemap.xml` | |
 | 7.4 | **Accessibilité** (niveau WCAG 2.1 AA) : contraste, focus visible, `label`, `aria-*`, `alt` | P1 | moyen | Lighthouse (intégré à Chrome, F12) donne au moins 90 en Accessibilité sur `/` et `/servers` | `views/**/*.php`, `views/layout.php` | |
@@ -228,7 +228,7 @@ Du plus urgent au moins urgent. Un jalon n'est commencé qu'après validation du
 |---|---|---|---|---|
 | **J1 — Robustesse** | Survente, dates, fuseaux, cookie, anti-brute-force, formulaires sans JS | 1.1 → 1.10 | P0, P1 | ✅ |
 | **J2 — Socle qualité** | Tests, lint, CI, CSRF, Argon2id, en-têtes, migrations, journal, ADR | 2.1 → 2.7, 3.1 → 3.3, 4.1 → 4.4, 6.x | P0, P1 | ✅ |
-| **J3 — Front et API** | CSS Tailwind généré, SEO, accessibilité, API versionnée et paginée | 7.1 → 7.4, 5.1 → 5.4 | **P0** (7.1), P1 | à faire |
+| **J3 — Front et API** | CSS Tailwind généré, SEO, accessibilité, API versionnée et paginée | 7.1 → 7.4, 5.1 → 5.4 | **P0** (7.1), P1 | en cours (7.1 ✅) |
 | **J4 — Exploitation locale** | Mode dev/prod, `/health`, sauvegardes, préparation HTTPS | 9.1 → 9.5, 3.4 | P1 | à faire |
 | **J5 — Conformité** | Pages légales, registre, suppression de compte, purges | 8.1 → 8.6, 3.5, 3.6 | **P0**, P1 | à faire |
 | **J6 — Métier simulé** | Paiement simulé, reçus, cycle de vie, back-office | 10.1 → 10.7 | P1 | à faire |
@@ -242,7 +242,7 @@ Les actions P2 non citées sont faites ensuite, au choix.
 
 - [ ] Section « Limites connues » sans point P0/P1 non traité ou non justifié.
 - [x] Aucun secret dans le dépôt.
-- [ ] CSP active **sans** `unsafe-inline` (après 7.1).
+- [x] CSP active **sans** `unsafe-inline`. — ✅ J3 (7.1)
 - [x] Couverture des tests ≥ 60 % ; CI verte. — ✅ J2 (82,6 %)
 - [ ] Lighthouse ≥ 90 (Performance, Accessibilité, SEO) sur `/` et `/servers`.
 - [ ] Parcours complet sur WAMP : inscription → paiement simulé → serveur simulé → reçu → résiliation.

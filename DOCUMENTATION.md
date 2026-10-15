@@ -52,19 +52,18 @@ Ce document décrit comment le site est construit : stack, architecture, convent
 | Réécriture d'URL | Apache `mod_rewrite` | `public/.htaccess` envoie tout vers `index.php` |
 | Sessions | Sessions PHP natives | Cookie `HttpOnly` + `SameSite=Lax` |
 | E-mails | **Mailjet** API HTTP v3.1 | Appel direct avec **cURL**, pas de SDK |
-| CSS | **Tailwind CSS v4** (build navigateur) | CDN `@tailwindcss/browser@4.3.3` (jsDelivr), config dans `<style type="text/tailwindcss">` |
+| CSS | **Tailwind CSS v4.3.3** (CSS généré à l'avance) | Source `resources/app.css`, fichier servi `public/assets/css/app.css`, généré par l'exécutable autonome Tailwind (`bin\css.bat`) |
 | Polices | Google Fonts | **Mona Sans** (texte), **JetBrains Mono** (données), **Material Symbols Outlined** (icônes) |
 | JavaScript | **Vanilla JS** (ES2020+) | Pas de framework, pas de bundler. `fetch`, `IntersectionObserver`, Canvas 2D |
 | Thèmes | Variables CSS + `data-theme` | Sombre / clair, mémorisé dans `localStorage` |
 
-Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `package.json`). Les seules ressources externes sont les CDN Tailwind et Google Fonts côté navigateur, et l'API Mailjet côté serveur.
+Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `package.json`). Les seules ressources externes sont Google Fonts côté navigateur et l'API Mailjet côté serveur. L'exécutable Tailwind ne sert qu'à regénérer le CSS sur le poste de développement ; il n'est pas versionné ([ADR 0009](docs/adr/0009-css-tailwind-genere.md)).
 
 ### Intégrations externes
 
 | Service | Côté | Usage | Si le service est absent |
 |---|---|---|---|
 | **Mailjet** (API HTTP v3.1) | Serveur (`src/Mailer.php`) | Codes de vérification, bienvenue, location, résiliation | Sans clé : contenu écrit dans `logs/` ; en cas d'échec : erreur journalisée, l'action continue ([§ 11](#11-e-mails)) |
-| **jsDelivr** (`@tailwindcss/browser`) | Navigateur (`views/layout.php`) | Compilation du CSS Tailwind | Pages sans mise en forme |
 | **Google Fonts** | Navigateur (`views/layout.php`) | Polices Mona Sans, JetBrains Mono, icônes Material Symbols | Polices système, icônes affichées en texte |
 | **GitHub Actions** | Dépôt (`.github/workflows/tests.yml`) | Lint et tests à chaque `push` et pull request | Aucun effet sur le site |
 
@@ -151,13 +150,14 @@ cfai-tp2-sb-site/
 ├── DOCUMENTATION.md             Ce document
 ├── TODO_LIST.md                 Plan d'améliorations (P0/P1/P2, jalons)
 ├── PROMPTS.md                   Consignes données à l'agent IA (TP 2bis)
-├── .gitignore                   config/config.php, .env, .vscode/, .idea/, logs/
+├── .gitignore                   config/config.php, .env, .vscode/, .idea/, logs/, bin/tailwindcss.exe
 ├── .github/workflows/tests.yml  Intégration continue : lint + tests à chaque push et pull request
 ├── bin/
 │   ├── lint.php / lint.bat      php -l sur tous les fichiers PHP
 │   ├── migrate.php / migrate.bat Migrations : up, rollback, seed, fresh
 │   ├── test.bat                 Lance tests/run.php avec le PHP de WAMP
-│   └── coverage.bat             Tests + couverture de code (Xdebug)
+│   ├── coverage.bat             Tests + couverture de code (Xdebug)
+│   └── css.bat                  Regénère public/assets/css/app.css avec bin/tailwindcss.exe (non versionné)
 ├── config/
 │   ├── config.example.php       Modèle versionné
 │   ├── config.php               Vraie config (ignorée par git)
@@ -172,9 +172,13 @@ cfai-tp2-sb-site/
 ├── public/                      ← SEUL dossier exposé par Apache
 │   ├── .htaccess                Réécriture vers index.php
 │   ├── index.php                Front controller
-│   └── assets/js/
-│       ├── app.js               Formulaires API, thème, onglets, copie, recherche, apparition
-│       └── home.js              Animations de l'accueil (console, compteurs, rue isométrique)
+│   └── assets/
+│       ├── css/app.css          CSS généré par Tailwind (ne pas modifier à la main)
+│       └── js/
+│           ├── app.js           Formulaires API, thème, onglets, copie, recherche, apparition
+│           └── home.js          Animations de l'accueil (console, compteurs, rue isométrique)
+├── resources/
+│   └── app.css                  Source du CSS : Tailwind, thèmes, composants, animations
 ├── routes/
 │   ├── web.php                  Pages HTML
 │   └── api.php                  API JSON sous /api
@@ -849,7 +853,7 @@ Les sujets et introductions des codes sont donnés par `VerificationPurpose::mai
 - `<title>` : `{titre} · Spawnly`, favicon SVG en data URI.
 - `<meta name="csrf-token">` : jeton CSRF lu par `app.js`.
 - Script en ligne **avant le rendu**, autorisé par le nonce de la CSP (`<script nonce="<?= e(CSP_NONCE) ?>">`) : ajoute la classe `js` sur `<html>` et applique le thème (préférence `localStorage`, sinon `prefers-color-scheme`) → pas de flash de mauvais thème.
-- Chargement des polices et de Tailwind, **design system** (voir § 13.2).
+- Chargement des polices et du CSS généré `assets/css/app.css`, **design system** (voir § 13.2).
 - `<body data-base="/cfai">` : expose `BASE_PATH` au JavaScript.
 - **Header** collant (flou d'arrière-plan) : logo, lien Serveurs, bascule de thème, puis « Mon espace » + « Déconnexion » (petit formulaire POST) si connecté, sinon « Connexion » + « Inscription ».
 - Règle CSS `html:not(.js) [data-js-only] { display: none; }` : les commandes qui n'ont de sens qu'avec JavaScript (bascule de thème, recherche du catalogue, bouton « Copier ») sont masquées sans lui.
@@ -883,18 +887,26 @@ Les sujets et introductions des codes sont donnés par `VerificationPurpose::mai
 
 ## 13. Front-end
 
-### 13.1 Tailwind CSS v4 (navigateur)
+### 13.1 Tailwind CSS v4 (CSS généré)
 
-- Script CDN `@tailwindcss/browser@4.3.3` : Tailwind compile les classes **dans le navigateur**, aucune étape de build.
-- Configuration dans `<style type="text/tailwindcss">` du layout :
+- Le CSS est **généré à l'avance** par l'exécutable autonome Tailwind v4.3.3 (Windows, sans Node) et versionné dans `public/assets/css/app.css` (minifié, ≈ 30 Ko). Le site n'a besoin d'aucun outil pour fonctionner.
+- **Regénérer** après tout ajout de classe dans `views/` ou `public/assets/js/`, ou toute modification de `resources/app.css` :
+
+  ```bash
+  bin\css.bat
+  ```
+
+  `bin\tailwindcss.exe` (≈ 110 Mo, ignoré par git) se télécharge depuis les releases officielles : `tailwindcss-windows-x64.exe` v4.3.3. `bin\css.bat --watch` regénère à chaque modification.
+- Source `resources/app.css` : `@import "tailwindcss" source(none)` puis `@source` sur `views/` et `public/assets/js/` (seuls dossiers analysés), et :
   - `@custom-variant dark` / `light` : variantes basées sur `data-theme` (ex. `light:hidden`, `dark:hidden` pour l'icône de thème) ;
   - `@theme` : polices et couleurs mappées sur les variables CSS ;
-  - `@layer components` : composants maison.
+  - `@layer components` : composants maison ;
+  - variables de couleur des deux thèmes, `@keyframes`, règles `[data-reveal]` et `[data-js-only]`.
 - Usage intensif des valeurs arbitraires (`animate-[fade-up_0.6s_ease-out]`, `[mask-image:...]`, `[image-rendering:pixelated]`) et des variantes `motion-reduce:`, `aria-selected:`, `group-hover:`, `max-sm:`.
 
 ### 13.2 Design system (inspiré de pterodactyl.io)
 
-**Couleurs** — variables CSS sur `:root`, redéfinies pour `:root[data-theme="light"]` :
+**Couleurs** — variables CSS sur `:root`, redéfinies pour `:root[data-theme="light"]` (dans `resources/app.css`) :
 
 | Token | Sombre | Clair | Usage |
 |---|---|---|---|
@@ -985,7 +997,7 @@ Les animations du canvas et des compteurs sont désactivées ou figées si `pref
 | Fixation de session | `session_regenerate_id(true)` à chaque connexion ; `session.use_strict_mode` refuse un identifiant de session inventé |
 | Vol de cookie | Cookie de session `HttpOnly`, `Secure` dès que le site est servi en HTTPS |
 | CSRF | **Jeton CSRF** par session exigé sur tout `POST` (en-tête `X-CSRF-Token` ou champ `csrf`, comparé avec `hash_equals`), en plus du cookie `SameSite=Lax`. `Lax` plutôt que `Strict` : voir [ADR 0005](docs/adr/0005-cookie-samesite-lax.md) |
-| XSS (défense en profondeur) | **CSP** : scripts limités au site, à jsDelivr et au script en ligne portant le nonce de la requête ; ni `unsafe-inline` ni `unsafe-eval` pour les scripts |
+| XSS (défense en profondeur) | **CSP** : scripts limités au site et au script en ligne portant le nonce de la requête ; styles limités au site et à Google Fonts ; aucun `unsafe-inline` ni `unsafe-eval`. Aucune vue n'a d'attribut `style` (vérifié par un test) |
 | Clickjacking | `X-Frame-Options: DENY` et `frame-ancestors 'none'` |
 | En-têtes HTTP | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (caméra, micro, géolocalisation, paiement désactivés), `Strict-Transport-Security` en HTTPS — voir [ADR 0006](docs/adr/0006-en-tetes-de-securite-en-php.md) |
 | Force brute sur la connexion | 5 échecs par compte ou 20 par IP sur une heure, puis délai progressif (1 min doublée à chaque échec, max 1 h) — voir [§ 9.4](#94-connexion) |
@@ -1008,9 +1020,9 @@ Les animations du canvas et des compteurs sont désactivées ou figées si `pref
 | **A03 Injection** | Requêtes préparées natives partout (`EMULATE_PREPARES = false`) ; `e()` sur tout affichage ; CSP à nonce | — |
 | **A04 Conception non sécurisée** | Anti-énumération des comptes ([ADR 0003](docs/adr/0003-anti-enumeration-des-comptes.md)) ; anti force brute ; stock en transaction ; résiliation confirmée | Paiement simulé (jalon J6) |
 | **A05 Mauvaise configuration** | En-têtes de sécurité ; seul `public/` est exposé ; page 500 sans détail ; secrets hors de git | `display_errors` encore actif sur le WAMP de développement (configuration production au jalon J4) |
-| **A06 Composants vulnérables** | Aucune dépendance PHP ; Tailwind en version figée (`@4.3.3`) | Script Tailwind chargé depuis un CDN (supprimé au jalon J3) |
+| **A06 Composants vulnérables** | Aucune dépendance PHP ; aucun script tiers ; Tailwind v4.3.3 utilisé seulement pour générer le CSS | — |
 | **A07 Identification et authentification** | 5 échecs par compte / 20 par IP puis délai progressif ; double authentification par e-mail ; codes à usage unique, 10 min, 5 essais ; régénération de session et mode strict | Authentification TOTP (🟡, plus tard) |
-| **A08 Intégrité des logiciels et des données** | Migrations versionnées et réversibles ; CI qui lance lint et tests à chaque push et pull request | Script CDN sans empreinte SRI (supprimé au jalon J3) |
+| **A08 Intégrité des logiciels et des données** | Migrations versionnées et réversibles ; CI qui lance lint et tests à chaque push et pull request ; exécutable Tailwind vérifié par sa somme SHA-256 publiée | — |
 | **A09 Journalisation et surveillance** | Journal applicatif quotidien, table d'audit, échecs de connexion comptés sur une heure (non purgés) | Supervision (`/health`, jalon J4) et purge des journaux (jalon J5) |
 | **A10 Requêtes côté serveur forgées (SSRF)** | Le serveur n'appelle qu'une URL fixe (API Mailjet) ; aucune URL fournie par l'utilisateur n'est jamais appelée | — |
 
@@ -1068,6 +1080,7 @@ Sans dépendance (choix KISS validé) : un mini-lanceur en PHP pur et `php -l`.
 | `bin\test.bat` | Lance `tests/run.php` avec le PHP de WAMP |
 | `bin\coverage.bat` | Même suite avec Xdebug (fourni par WAMP) en mode couverture : pourcentage de lignes exécutées par fichier de `src/`, échec sous **60 %** |
 | `bin\lint.bat` | `php -l` sur tous les fichiers PHP de `bin/`, `config/`, `public/`, `routes/`, `src/`, `tests/`, `views/` |
+| `bin\css.bat` | Regénère le CSS Tailwind ([§ 13.1](#131-tailwind-css-v4-css-généré)) |
 | GitHub Actions | `.github/workflows/tests.yml` : lint + tests à chaque push et pull request, avec le PHP et le MySQL de l'image Ubuntu |
 
 Fonctionnement de `tests/run.php` :
@@ -1123,13 +1136,12 @@ feat: ajoute le formulaire de contact
 
 | Limite | Statut |
 |---|---|
-| **Sans JavaScript, le site n'est pas mis en forme** : les formulaires fonctionnent, mais Tailwind est compilé dans le navigateur par son CDN | Reporté au jalon J3 (CSS statique généré par le CLI Tailwind) |
 | **Résiliation sans JavaScript sans confirmation** : `data-confirm` repose sur `window.confirm` | Accepté : avec JavaScript (cas normal), la confirmation est demandée |
 | **Saisies perdues après une erreur sans JavaScript** : seul le message est conservé (l'e-mail est à retaper) | Accepté (KISS) |
 | **Blocage d'un compte par un tiers** : 5 mauvais mots de passe sur l'adresse de quelqu'un retardent sa connexion | Accepté : le blocage est temporaire (délai), jamais définitif |
 | **`login_attempts` grossit** : les échecs anciens ne sont pas purgés | Reporté au jalon J5 (purge planifiée) |
 | **Lint limité à la syntaxe** : pas d'analyse statique (PHPStan) ni de style (PSR-12) | Choix : aucune dépendance ([ADR 0004](docs/adr/0004-outillage-sans-dependance.md)) |
-| **CSP assouplie pour les styles** (`'unsafe-inline'`) et script Tailwind chargé depuis jsDelivr, sans empreinte SRI | Reporté au jalon J3 (CSS généré à l'avance) |
+| **CSS à regénérer à la main** : une classe Tailwind ajoutée dans une vue sans lancer `bin\css.bat` n'a aucun effet | Accepté : une commande, documentée en § 13.1 |
 | **Fichiers statiques sans en-têtes de sécurité** (`app.js`, `home.js` servis directement par Apache) | Accepté : ce ne sont pas des documents HTML |
 | **Erreurs PHP affichées sur le WAMP de développement** (`display_errors`) | Reporté au jalon J4 (configuration dev / prod) |
 | **Migrations non transactionnelles** : MySQL valide chaque `CREATE` / `ALTER` immédiatement | Accepté : migrations courtes, section `down` ([ADR 0008](docs/adr/0008-migrations-sql-maison.md)) |
@@ -1137,6 +1149,13 @@ feat: ajoute le formulaire de contact
 | **Sauvegardes de la base non scriptées** | Reporté au jalon J4 |
 | **API publique non versionnée ni paginée** (`/api/me`, `/api/servers*`, `/api/rentals*`) | Reporté au jalon J3 |
 | **Paiement fictif** : la location est confirmée immédiatement ; l'adresse de connexion est simulée (`*.spawnly.test`) | Reporté au jalon J6 (paiement et provisioning simulés) |
+
+### Corrigé au jalon J3 (front et API)
+
+| Ancienne limite | Correction |
+|---|---|
+| Sans JavaScript, le site n'était pas mis en forme (Tailwind compilé dans le navigateur) | CSS généré à l'avance, servi par le site ([§ 13.1](#131-tailwind-css-v4-css-généré)) |
+| CSP assouplie (`'unsafe-inline'` pour les styles, jsDelivr pour les scripts), script CDN sans SRI | CSP sans `unsafe-inline` ni CDN de script ; barre de progression en `<progress>` au lieu d'un `style` en ligne |
 
 ### Corrigé au jalon J2 (socle qualité)
 

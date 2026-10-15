@@ -194,7 +194,7 @@ phpMyAdmin et le reste de `www` restent accessibles uniquement en local.
 | Besoin | Solution |
 | --- | --- |
 | Serveur | WampServer : Apache 2.4, PHP 8.3, MySQL 8.4 |
-| Styles | [Tailwind CSS 4](https://tailwindcss.com/) en CDN, sans build |
+| Styles | [Tailwind CSS 4](https://tailwindcss.com/), CSS généré par son exécutable autonome (`bin\css.bat`, sans Node) |
 | Polices | Mona Sans et JetBrains Mono (Google Fonts) |
 | Icônes | [Material Symbols](https://fonts.google.com/icons) |
 | E-mails | [API Mailjet v3.1](https://dev.mailjet.com/email/guides/send-api-v31/) |

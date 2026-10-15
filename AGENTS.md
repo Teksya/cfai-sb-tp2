@@ -74,4 +74,5 @@ Keep It Simple, Stupid. La solution la plus simple qui fonctionne est la bonne. 
 - `tests/` : `run.php` (lanceur), `helpers.php` (assertions, client HTTP de test), `*Test.php`.
 - `views/` : templates PHP. `layout.php` pour la mise en page commune.
 - `public/assets/js/app.js` : formulaires, API, thème, onglets, apparition au défilement. `home.js` : animations de l'accueil (console, compteurs, rue de maisons).
-- Front : Tailwind CSS en CDN, thèmes sombre et clair (variables CSS + `data-theme` sur `<html>`, choix mémorisé dans `localStorage`) inspirés de pterodactyl.io (Mona Sans, JetBrains Mono pour les données, icônes Material Symbols via la classe `.icon`). Couleurs et composants (`.btn`, `.card`, `.input`, `.status-dot`…) définis dans `views/layout.php`.
+- Front : Tailwind CSS v4 généré à l'avance (`resources/app.css` → `public/assets/css/app.css`, versionné) par `bin\css.bat` avec l'exécutable autonome `bin\tailwindcss.exe` (non versionné) ; relancer `bin\css.bat` après tout ajout de classe. Aucun style en ligne (CSP).
+- Thèmes : sombre et clair (variables CSS + `data-theme` sur `<html>`, choix mémorisé dans `localStorage`) inspirés de pterodactyl.io (Mona Sans, JetBrains Mono pour les données, icônes Material Symbols via la classe `.icon`). Couleurs et composants (`.btn`, `.card`, `.input`, `.status-dot`…) définis dans `resources/app.css`.
