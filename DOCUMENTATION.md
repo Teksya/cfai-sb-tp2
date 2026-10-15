@@ -217,6 +217,7 @@ cfai-tp2-sb-site/
     ├── servers/                 index (catalogue), show (détail + location)
     ├── rentals/                 index (liste), show (détail + résiliation)
     ├── profile/index.php
+    ├── legal/                   notice (mentions légales), terms (CGU/CGV), privacy (confidentialité)
     ├── partials/                server-card, rental-status, account-nav
     ├── emails/                  code, welcome, rental, cancellation
     └── errors/                  404, 500
@@ -401,6 +402,9 @@ Déclarées dans `routes/web.php`, toutes gérées par `PageController`. Méthod
 | `/rentals` | `rentals` | `rentals/index` | Connecté | Tableau de bord : nb de locations actives, total dépensé, prochaine échéance, liste |
 | `/rentals/{id}` | `rental` | `rentals/show` | Connecté + propriétaire | Adresse de connexion, progression, caractéristiques, résiliation. 404 si la location n'appartient pas à l'utilisateur |
 | `/profile` | `profile` | `profile/index` | Connecté | Nom, mot de passe, double authentification |
+| `/legal` | `legalNotice` | `legal/notice` | Public | Mentions légales : éditeur, hébergement (local), services tiers, propriété intellectuelle |
+| `/terms` | `terms` | `legal/terms` | Public | Conditions générales d'utilisation et de vente (service simulé, durée, résiliation) |
+| `/privacy` | `privacy` | `legal/privacy` | Public | Politique de confidentialité : traitements, destinataires, cookie, droits |
 
 Non connecté sur une page protégée → redirection **302** vers `/login`.
 
@@ -857,7 +861,7 @@ Les sujets et introductions des codes sont donnés par `VerificationPurpose::mai
 - `<body data-base="/cfai">` : expose `BASE_PATH` au JavaScript.
 - **Header** collant (flou d'arrière-plan) : logo, lien Serveurs, bascule de thème, puis « Mon espace » + « Déconnexion » (petit formulaire POST) si connecté, sinon « Connexion » + « Inscription ».
 - Règle CSS `html:not(.js) [data-js-only] { display: none; }` : les commandes qui n'ont de sens qu'avec JavaScript (bascule de thème, recherche du catalogue, bouton « Copier ») sont masquées sans lui.
-- **Footer** : liens catalogue / FAQ, liens de compte selon la connexion, liste des datacenters, copyright avec l'année courante.
+- **Footer** : liens catalogue / FAQ, liens de compte selon la connexion, liste des datacenters, copyright avec l'année courante, liens vers les mentions légales, les CGU/CGV et la politique de confidentialité.
 - `app.js` chargé en `defer` sur toutes les pages.
 
 ### Partials
@@ -881,6 +885,7 @@ Les sujets et introductions des codes sont donnés par `VerificationPurpose::mai
 | `rentals/index.php` | 3 indicateurs, tableau des locations ou état vide avec lien vers le catalogue |
 | `rentals/show.php` | Voir § 10 |
 | `profile/index.php` | Infos (nom modifiable, e-mail en lecture seule, date d'inscription), mot de passe, 2FA |
+| `legal/notice.php`, `legal/terms.php`, `legal/privacy.php` | Pages légales liées depuis le pied de page ; la politique de confidentialité liste les traitements dans un tableau (`$treatments`) |
 | `errors/404.php` / `errors/500.php` | Page introuvable / erreur interne (sans aucun détail technique) + retour à l'accueil |
 
 ---
@@ -941,7 +946,7 @@ Utilisables en classes Tailwind : `bg-surface`, `text-muted`, `border-line`, `te
 
 **Typographie** : Mona Sans pour le texte, **JetBrains Mono** (`font-mono`) pour les données (prix, dates, ports, libellés techniques). Titres en deux temps : phrase principale + suite en `text-faint`.
 
-**Animations CSS** (définies dans le layout) : `marquee` (bandeau des jeux), `drift` (grille de points de la page d'auth), `fade-up` (apparitions), et `[data-reveal]` (apparition au défilement, uniquement si JS actif grâce à la classe `.js`). `marquee`, `drift` et `[data-reveal]` respectent `prefers-reduced-motion` ; `fade-up` ne le respecte pas encore (`views/home.php`, `views/auth/index.php`).
+**Animations CSS** (définies dans `resources/app.css`) : `marquee` (bandeau des jeux), `drift` (grille de points de la page d'auth), `fade-up` (apparitions), et `[data-reveal]` (apparition au défilement, uniquement si JS actif grâce à la classe `.js`). `marquee`, `drift` et `[data-reveal]` respectent `prefers-reduced-motion` ; `fade-up` ne le respecte pas encore (`views/home.php`, `views/auth/index.php`).
 
 ### 13.3 `app.js` (toutes les pages)
 
@@ -1148,6 +1153,9 @@ feat: ajoute le formulaire de contact
 | **Journal d'audit non consultable dans l'interface** | Reporté au jalon J6 (back-office) |
 | **Sauvegardes de la base non scriptées** | Reporté au jalon J4 |
 | **API publique non versionnée ni paginée** (`/api/me`, `/api/servers*`, `/api/rentals*`) | Reporté au jalon J3 |
+| **Contact uniquement par le dépôt GitHub** : les pages légales n'indiquent pas d'adresse e-mail de contact | À compléter par l'éditeur avant toute mise en ligne |
+| **Google Fonts** : le navigateur transmet l'adresse IP du visiteur à Google (déclaré dans la politique de confidentialité) | Reporté (action 7.2 : héberger les polices sur le site) |
+| **Suppression du compte sur demande seulement** : pas encore de bouton dans le profil | Reporté au jalon J5 (action 8.4) |
 | **Paiement fictif** : la location est confirmée immédiatement ; l'adresse de connexion est simulée (`*.spawnly.test`) | Reporté au jalon J6 (paiement et provisioning simulés) |
 
 ### Corrigé au jalon J3 (front et API)
