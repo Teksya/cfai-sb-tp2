@@ -4,6 +4,21 @@ Spawnly est un site de **location de serveurs de jeux au mois** (Minecraft, Valh
 
 Ce document décrit comment le site est construit : stack, architecture, conventions, routes, API, base de données, sécurité, front-end et e-mails.
 
+### Correspondance avec le plan du TP 2bis
+
+| Plan demandé | Sections de ce document |
+|---|---|
+| 1. Présentation générale | Introduction ci-dessus, [§ 6 Routes HTML](#6-routes-html) (liste des pages) |
+| 2. Stack technique | [§ 1 Stack et technologies](#1-stack-et-technologies) |
+| 3. Arborescence | [§ 3 Arborescence](#3-arborescence) |
+| 4. Points d'entrée et routage | [§ 4 Architecture](#4-architecture-et-cycle-dune-requête), [§ 5.1 Router](#51-router), [§ 6](#6-routes-html), [§ 7 API JSON](#7-api-json) |
+| 5. Stockage des données | [§ 8 Base de données](#8-base-de-données) (MySQL, aucun fichier JSON de données) |
+| 6. Authentification, sessions et sécurité | [§ 9 Authentification](#9-authentification-et-parcours-utilisateur), [§ 14 Sécurité](#14-sécurité) |
+| 7. Front-end | [§ 12 Vues](#12-vues-et-templates), [§ 13 Front-end](#13-front-end) |
+| 8. Intégrations externes | [§ 1](#intégrations-externes) (tableau « Intégrations externes »), [§ 11 E-mails](#11-e-mails) |
+| 9. Configuration | [§ 2 Installation](#2-installation-et-lancement), tableau « [Référence de la configuration](#référence-de-la-configuration) » |
+| 10. Limites connues et risques | [§ 16 Limites connues](#16-limites-connues) (avec les points forts) |
+
 ---
 
 ## Sommaire
@@ -32,7 +47,7 @@ Ce document décrit comment le site est construit : stack, architecture, convent
 | Couche | Technologie | Détail |
 |---|---|---|
 | Serveur | **WAMP** via WampServer | Windows, Apache 2.4.65, MySQL 8.4.7, PHP 8.3.28 |
-| Back-end | **PHP 8.3 natif** | Aucun framework, aucun Composer. Autoloader maison, `declare(strict_types=1)` partout |
+| Back-end | **PHP 8.3 natif** | Aucun framework, aucun Composer. Autoloader maison, `declare(strict_types=1)` dans `src/`, `routes/`, `public/`, `bin/` et `tests/` |
 | Base de données | **MySQL 8.4** | Accès via **PDO** uniquement, requêtes préparées, `utf8mb4` |
 | Réécriture d'URL | Apache `mod_rewrite` | `public/.htaccess` envoie tout vers `index.php` |
 | Sessions | Sessions PHP natives | Cookie `HttpOnly` + `SameSite=Lax` |
@@ -43,6 +58,17 @@ Ce document décrit comment le site est construit : stack, architecture, convent
 | Thèmes | Variables CSS + `data-theme` | Sombre / clair, mémorisé dans `localStorage` |
 
 Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `package.json`). Les seules ressources externes sont les CDN Tailwind et Google Fonts côté navigateur, et l'API Mailjet côté serveur.
+
+### Intégrations externes
+
+| Service | Côté | Usage | Si le service est absent |
+|---|---|---|---|
+| **Mailjet** (API HTTP v3.1) | Serveur (`src/Mailer.php`) | Codes de vérification, bienvenue, location, résiliation | Sans clé : contenu écrit dans `logs/` ; en cas d'échec : erreur journalisée, l'action continue ([§ 11](#11-e-mails)) |
+| **jsDelivr** (`@tailwindcss/browser`) | Navigateur (`views/layout.php`) | Compilation du CSS Tailwind | Pages sans mise en forme |
+| **Google Fonts** | Navigateur (`views/layout.php`) | Polices Mona Sans, JetBrains Mono, icônes Material Symbols | Polices système, icônes affichées en texte |
+| **GitHub Actions** | Dépôt (`.github/workflows/tests.yml`) | Lint et tests à chaque `push` et pull request | Aucun effet sur le site |
+
+Aucun service de paiement n'est intégré : la location est confirmée sans transaction ([§ 10](#10-locations-et-stock)).
 
 ---
 
@@ -97,6 +123,23 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
 
 7. **Base existante** : `bin\migrate.bat` n'applique que les migrations manquantes, sans perte de données. Une base créée avant le jalon J1 (tables MyISAM) est à recréer avec `bin\migrate.bat fresh`.
 
+### Référence de la configuration
+
+`config()` (`src/helpers.php`) charge `config/config.php` une seule fois par requête.
+
+| Clé / constante | Défini dans | Rôle |
+|---|---|---|
+| `db.host`, `db.port`, `db.name`, `db.user`, `db.password` | `config/config.php` | Connexion PDO (`src/Database.php`, `src/Migrator.php`) |
+| `app_url` | `config/config.php` | Base des liens absolus dans les e-mails |
+| `mail.api_key`, `mail.api_secret` | `config/config.php` | Clés Mailjet ; `api_key` vide = aucun envoi |
+| `mail.from_email`, `mail.from_name` | `config/config.php` | Expéditeur des e-mails |
+| `APP_ENV=test` | Variable d'environnement (`tests/run.php`) | Fusionne `config/config.test.php` (base `game_hosting_test`, aucun e-mail) ; journal `logs/test-*.log` |
+| `ROOT_PATH`, `BASE_PATH` | `src/bootstrap.php` | Racine du dépôt ; préfixe d'URL (`/cfai`) utilisé par `url()` |
+| Fuseau `Europe/Paris` | `src/bootstrap.php` | Dates PHP ; MySQL est aligné par `src/Database.php` |
+| Paramètres du cookie de session | `src/bootstrap.php` | `HttpOnly`, `SameSite=Lax`, `Secure` si HTTPS |
+
+`config/config.php` est ignoré par git ; `config/config.example.php` en est le modèle versionné.
+
 ---
 
 ## 3. Arborescence
@@ -104,8 +147,12 @@ Il n'y a **aucune dépendance installée** (pas de `composer.json`, pas de `pack
 ```
 cfai-tp2-sb-site/
 ├── AGENTS.md / CLAUDE.md        Règles pour les agents IA (CLAUDE.md importe AGENTS.md)
+├── README.md                    Présentation et installation rapide
+├── DOCUMENTATION.md             Ce document
+├── TODO_LIST.md                 Plan d'améliorations (P0/P1/P2, jalons)
+├── PROMPTS.md                   Consignes données à l'agent IA (TP 2bis)
 ├── .gitignore                   config/config.php, .env, .vscode/, .idea/, logs/
-├── .github/workflows/tests.yml  Intégration continue : lint + tests à chaque push
+├── .github/workflows/tests.yml  Intégration continue : lint + tests à chaque push et pull request
 ├── bin/
 │   ├── lint.php / lint.bat      php -l sur tous les fichiers PHP
 │   ├── migrate.php / migrate.bat Migrations : up, rollback, seed, fresh
@@ -119,7 +166,7 @@ cfai-tp2-sb-site/
 │   ├── migrations/              001_initial_schema, 002_add_query_indexes, 003_create_audit_logs…
 │   └── seed.sql                 6 serveurs de démo (relançable sans doublon)
 ├── docs/
-│   ├── adr/                     Décisions d'architecture (ADR)
+│   ├── adr/                     Décisions d'architecture (ADR), index dans adr/README.md
 │   └── screenshots/             Captures du README
 ├── logs/                        Journal applicatif, un fichier par jour (ignoré par git)
 ├── public/                      ← SEUL dossier exposé par Apache
@@ -204,7 +251,7 @@ sequenceDiagram
 1. **Apache** : `public/.htaccess` redirige toute URL qui n'est ni un fichier ni un dossier existant vers `index.php` (les assets JS sont servis directement).
 2. **`public/index.php`** :
    - charge `src/bootstrap.php` ;
-   - installe le gestionnaire d'erreurs (journal + page 500, [§ 5.7](#57-logger-et-gestion-des-erreurs)) ;
+   - installe le gestionnaire d'exceptions (journal + page 500 ; les avertissements PHP n'y passent pas, [§ 5.7](#57-logger-et-gestion-des-erreurs)) ;
    - envoie les en-têtes de sécurité, dont la CSP avec un nonce tiré à chaque requête ([§ 14](#14-sécurité)) ;
    - refuse tout `POST` sans jeton CSRF valide (**403**) ;
    - crée le `Router`, inclut `routes/web.php` puis `routes/api.php`, puis appelle `dispatch()`.
@@ -243,7 +290,7 @@ $router->post('/api/rentals/{id}/cancel', [RentalController::class, 'cancel']);
 - Chaque `{param}` devient la regex `([^/]+)` ; les captures sont passées **dans l'ordre** à la méthode, sous forme de **chaînes** (les contrôleurs castent en `(int)`).
 - Le chemin est normalisé : `BASE_PATH` retiré, query string ignorée, slash final supprimé (`/servers/` = `/servers`).
 - **Première route qui correspond = gagnante.**
-- **404** : si le chemin commence par `/api/` → JSON `{"error": "Route introuvable."}` ; sinon page `errors/404` avec code HTTP 404.
+- **404** : si le chemin commence par `/api/` → JSON `{"error": "Route introuvable."}` ; sinon page `errors/404` avec code HTTP 404. Exception : un `POST` sans jeton CSRF valide reçoit 403 avant le routage, même vers une route inexistante.
 
 ### 5.2 `helpers.php` (fonctions globales)
 
@@ -405,10 +452,10 @@ Déclarée dans `routes/api.php`. Préfixe **`/api`** (soit `http://localhost/cf
 | Méthode | URL | Corps | Succès | Erreurs |
 |---|---|---|---|---|
 | POST | `/api/auth/register` | `{name, email, password}` | `201 {"redirect": "/verify"}` + e-mail de code | `422` nom vide / e-mail invalide / mot de passe < 8 · `409` e-mail déjà utilisé |
-| POST | `/api/auth/login` | `{email, password}` | `200 {"redirect": "/rentals"}` (connecté) ou `{"redirect": "/verify"}` (e-mail non vérifié ou 2FA active → code envoyé) | `401` e-mail ou mot de passe incorrect · `429` trop de tentatives (« Réessayez dans N minutes. ») |
+| POST | `/api/auth/login` | `{email, password}` | `200 {"redirect": "/rentals"}` (connecté) ou `{"redirect": "/verify"}` (e-mail non vérifié ou 2FA active → code envoyé, sauf si un code du même usage date de moins d'une minute) | `401` e-mail ou mot de passe incorrect · `429` trop de tentatives (« Réessayez dans N minutes. ») |
 | POST | `/api/auth/verify` | `{code}` | `200 {"redirect": "/rentals"}` — connecte l'utilisateur ; si inscription : marque l'e-mail vérifié + e-mail de bienvenue | `400` aucune vérification en cours · `422` code invalide ou expiré |
 | POST | `/api/auth/resend` | `{}` | `200 {"message": "Un nouveau code vous a été envoyé."}` | `400` aucune vérification en cours · `429` moins d'une minute |
-| POST | `/api/auth/forgot-password` | `{email}` | `200 {"redirect": "/reset-password"}` (**même réponse que le compte existe ou non**) | `422` e-mail invalide |
+| POST | `/api/auth/forgot-password` | `{email}` | `200 {"redirect": "/reset-password"}` (**même réponse que le compte existe ou non** ; pas de nouveau code si le précédent date de moins d'une minute) | `422` e-mail invalide |
 | POST | `/api/auth/reset-password` | `{code, password}` | `200 {"redirect": "/login?reset=1"}` — change le mot de passe et marque l'e-mail vérifié | `400` aucune réinitialisation en cours · `422` mot de passe < 8 ou code invalide |
 | POST | `/api/auth/logout` | `{}` | `200 {"redirect": "/"}` | — |
 
@@ -480,7 +527,7 @@ Choix et limites : [ADR 0008](docs/adr/0008-migrations-sql-maison.md).
 |---|---|
 | `bin\migrate.bat` (ou `up`) | Crée la base si besoin, puis applique dans l'ordre les migrations absentes de la table `migrations` |
 | `bin\migrate.bat seed` | Ajoute les 6 offres de démo (`INSERT IGNORE` à id fixes : relançable) |
-| `bin\migrate.bat rollback` | Exécute la section `down` de la dernière migration appliquée et la retire de `migrations` |
+| `bin\migrate.bat rollback` | Exécute la section `down` de la dernière migration appliquée (la plus haute par nom de fichier) et la retire de `migrations` |
 | `bin\migrate.bat fresh` | ⚠️ **Supprime toutes les tables**, puis migre et ajoute la démo (poste de développement uniquement) |
 
 Format d'une migration (`database/migrations/NNN_description.sql`) :
@@ -510,8 +557,8 @@ Règles :
 ```mermaid
 erDiagram
     users ||--o{ verification_codes : "a (ON DELETE CASCADE)"
-    users ||--o{ rentals : loue
-    servers ||--o{ rentals : "est loué"
+    users ||--o{ rentals : "loue (ON DELETE RESTRICT par défaut)"
+    servers ||--o{ rentals : "est loué (ON DELETE RESTRICT par défaut)"
     users |o--o{ audit_logs : "trace (ON DELETE SET NULL)"
 
     audit_logs {
@@ -581,7 +628,7 @@ erDiagram
 - **`verification_codes`** : codes à 6 chiffres **hachés**, un seul code actif par couple (utilisateur, usage). Supprimés automatiquement avec l'utilisateur.
 - **`servers`** : offres du catalogue. `stock` = nombre d'exemplaires louables en même temps. `icon` = nom d'icône Material Symbols (`forest`, `shield`, `build`…).
 - **`rentals`** : locations. `status` ne connaît que `active` / `cancelled` ; l'état « terminée » est **calculé** à partir de `end_date`.
-- **`login_attempts`** : échecs de connexion, sans lien avec `users` (une adresse inconnue est freinée comme une vraie). L'e-mail saisi est stocké sous forme d'**empreinte SHA-256** (longueur fixe, aucune adresse en clair). Index sur `(email_hash, created_at)` et `(ip_address, created_at)`. Les lignes d'un compte sont effacées à sa connexion réussie.
+- **`login_attempts`** : échecs de connexion, sans lien avec `users` (une adresse inconnue est freinée comme une vraie). L'e-mail saisi est stocké sous forme d'**empreinte SHA-256** (longueur fixe, aucune adresse en clair). Index sur `(email_hash, created_at)` et `(ip_address, created_at)`. Les lignes d'un compte sont effacées dès que son mot de passe est correct (avant l'étape du code éventuel) ; les autres ne sont pas purgées.
 - **`audit_logs`** : actions sensibles, avec l'IP et la date. Actions enregistrées : `password_changed`, `password_reset`, `two_factor_enabled`, `two_factor_disabled`, `rental_cancelled` (détail : « Location n° X »). Si le compte est supprimé, `user_id` passe à `NULL` : la trace reste, anonymisée.
 - **`migrations`** : noms des migrations appliquées et date (gérée par `Migrator`).
 
@@ -676,7 +723,7 @@ sequenceDiagram
    - Seuils : **5 échecs** pour un compte, **20** pour une IP (tous comptes confondus).
    - Au seuil, attente de **1 minute** après le dernier échec, puis **doublée** à chaque nouvel échec (2, 4, 8… minutes), plafonnée à **1 heure**. Pendant l'attente, la tentative n'est même pas vérifiée : réponse **429** « Trop de tentatives de connexion. Réessayez dans N minutes. », y compris avec le bon mot de passe.
    - Les échecs sont comptés pour toute adresse saisie, inscrite ou non : le blocage ne révèle pas qui a un compte.
-   - Une connexion réussie efface les échecs du compte.
+   - Un mot de passe correct efface les échecs du compte, avant l'étape du code éventuel.
    - Les durées sont calculées par MySQL (`TIMESTAMPDIFF` sur `NOW()`), une seule horloge.
 2. `POST /api/auth/login` vérifie e-mail + mot de passe (`password_verify`). Échec → échec enregistré, 401 avec message générique.
    - Succès avec un ancien hachage (bcrypt) → le mot de passe est re-haché en **Argon2id** (`password_needs_rehash`), de façon transparente.
@@ -736,7 +783,7 @@ Une location **occupe une unité de stock** tant qu'elle est `active` et non éc
 Calculs faits dans la vue `rentals/show.php` :
 
 - **Durée en mois** : différence entre début et fin, un reste de jours comptant pour un mois entier (31 janvier → 30 avril = 3 mois).
-- **Jours restants** et **barre de progression** (% écoulé).
+- **Jours restants** et **barre de progression** (% écoulé). Ces éléments et l'adresse ne s'affichent que pour une location active.
 - **Adresse de connexion fictive** : `{datacenter}-{id}.spawnly.test:{port}` (ex. `paris-4.spawnly.test:25565`), avec bouton « Copier ».
 - **Prix mensuel** affiché = `total_price / mois`.
 
@@ -882,7 +929,7 @@ Utilisables en classes Tailwind : `bg-surface`, `text-muted`, `border-line`, `te
 
 **Typographie** : Mona Sans pour le texte, **JetBrains Mono** (`font-mono`) pour les données (prix, dates, ports, libellés techniques). Titres en deux temps : phrase principale + suite en `text-faint`.
 
-**Animations CSS** (définies dans le layout) : `marquee` (bandeau des jeux), `drift` (grille de points de la page d'auth), `fade-up` (apparitions), et `[data-reveal]` (apparition au défilement, uniquement si JS actif grâce à la classe `.js`). Toutes respectent `prefers-reduced-motion`.
+**Animations CSS** (définies dans le layout) : `marquee` (bandeau des jeux), `drift` (grille de points de la page d'auth), `fade-up` (apparitions), et `[data-reveal]` (apparition au défilement, uniquement si JS actif grâce à la classe `.js`). `marquee`, `drift` et `[data-reveal]` respectent `prefers-reduced-motion` ; `fade-up` ne le respecte pas encore (`views/home.php`, `views/auth/index.php`).
 
 ### 13.3 `app.js` (toutes les pages)
 
@@ -904,7 +951,7 @@ Script unique, piloté par des **attributs `data-*`** (pas de sélecteurs de cla
 
 ### 13.4 `home.js` (accueil uniquement, module ES)
 
-Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: reduce`.
+Les animations du canvas et des compteurs sont désactivées ou figées si `prefers-reduced-motion: reduce`.
 
 1. **Console serveur** (`[data-console]`) : les lignes de log s'écrivent caractère par caractère en boucle ; les valeurs `data-stat="min-max"` (CPU, joueurs) varient aléatoirement toutes les 1,5 s.
 2. **Compteurs** (`[data-count]`) : animation de 0 à la valeur en 1,2 s (courbe ease-out cubique) au premier affichage.
@@ -914,7 +961,7 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
    - projection isométrique maison et remplissage de polygones **ligne par ligne** (bords nets, sans anticrénelage) ;
    - palette **jour / nuit** selon le thème du site (étoiles et lune la nuit, soleil le jour) ;
    - une « fête » (fenêtres disco, silhouettes qui dansent, halo) passe de maison en maison toutes les 9 s, ou au clic sur une maison / sur son nom ;
-   - sous le canvas, 3 jauges (`data-meter`) avec historique en mini-graphe : la maison en fête monte à son quota CPU (« au quota »), les autres restent « au repos » ;
+   - sous le canvas, 3 jauges (`data-meter`) avec historique en mini-graphe : la maison en fête monte à son quota CPU (« au quota »), les autres passent par « en charge » ou restent « au repos » ;
    - boucle `requestAnimationFrame` **suspendue hors écran** (`IntersectionObserver`).
 
 ### 13.5 Accessibilité
@@ -923,7 +970,7 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
 - Canvas avec `role="img"` et description textuelle.
 - Copie du bandeau défilant en `aria-hidden` + `tabindex="-1"`.
 - Champs avec `autocomplete` adaptés (`email`, `current-password`, `new-password`, `one-time-code`).
-- Respect de `prefers-reduced-motion` (CSS et JS).
+- Respect de `prefers-reduced-motion` (JS, et CSS sauf `fade-up`).
 
 ---
 
@@ -963,8 +1010,8 @@ Toutes les animations sont désactivées ou figées si `prefers-reduced-motion: 
 | **A05 Mauvaise configuration** | En-têtes de sécurité ; seul `public/` est exposé ; page 500 sans détail ; secrets hors de git | `display_errors` encore actif sur le WAMP de développement (configuration production au jalon J4) |
 | **A06 Composants vulnérables** | Aucune dépendance PHP ; Tailwind en version figée (`@4.3.3`) | Script Tailwind chargé depuis un CDN (supprimé au jalon J3) |
 | **A07 Identification et authentification** | 5 échecs par compte / 20 par IP puis délai progressif ; double authentification par e-mail ; codes à usage unique, 10 min, 5 essais ; régénération de session et mode strict | Authentification TOTP (🟡, plus tard) |
-| **A08 Intégrité des logiciels et des données** | Migrations versionnées et réversibles ; CI qui lance lint et tests à chaque push | Script CDN sans empreinte SRI (supprimé au jalon J3) |
-| **A09 Journalisation et surveillance** | Journal applicatif quotidien, table d'audit, échecs de connexion conservés une heure | Supervision (`/health`, jalon J4) et purge des journaux (jalon J5) |
+| **A08 Intégrité des logiciels et des données** | Migrations versionnées et réversibles ; CI qui lance lint et tests à chaque push et pull request | Script CDN sans empreinte SRI (supprimé au jalon J3) |
+| **A09 Journalisation et surveillance** | Journal applicatif quotidien, table d'audit, échecs de connexion comptés sur une heure (non purgés) | Supervision (`/health`, jalon J4) et purge des journaux (jalon J5) |
 | **A10 Requêtes côté serveur forgées (SSRF)** | Le serveur n'appelle qu'une URL fixe (API Mailjet) ; aucune URL fournie par l'utilisateur n'est jamais appelée | — |
 
 ---
@@ -1002,7 +1049,7 @@ La solution la plus simple qui fonctionne. Pas d'abstraction « au cas où ».
 - Types de retour partout (`?array`, `void`, `never`, `int`).
 - Entrées lues prudemment : `(string) ($data['x'] ?? '')`, puis `trim`, cast `(int)`.
 - Indentation 4 espaces, quotes simples sauf interpolation.
-- Valeurs en dur centralisées en constantes de classe (`MAX_ATTEMPTS`, `QUERY`, `PASSWORD_ALGORITHM`) ; valeurs fermées partagées en `enum` (`VerificationPurpose`).
+- Valeurs en dur centralisées en constantes de classe (`MAX_ATTEMPTS`, `ACCOUNT_LIMIT`, `IP_LIMIT`, `QUERY`, `PASSWORD_ALGORITHM`) ; valeurs fermées partagées en `enum` (`VerificationPurpose`).
 - Choix structurants consignés dans [`docs/adr/`](docs/adr/README.md).
 
 ### Style JS observé
@@ -1021,7 +1068,7 @@ Sans dépendance (choix KISS validé) : un mini-lanceur en PHP pur et `php -l`.
 | `bin\test.bat` | Lance `tests/run.php` avec le PHP de WAMP |
 | `bin\coverage.bat` | Même suite avec Xdebug (fourni par WAMP) en mode couverture : pourcentage de lignes exécutées par fichier de `src/`, échec sous **60 %** |
 | `bin\lint.bat` | `php -l` sur tous les fichiers PHP de `bin/`, `config/`, `public/`, `routes/`, `src/`, `tests/`, `views/` |
-| GitHub Actions | `.github/workflows/tests.yml` : lint + tests à chaque push, avec le PHP et le MySQL de l'image Ubuntu |
+| GitHub Actions | `.github/workflows/tests.yml` : lint + tests à chaque push et pull request, avec le PHP et le MySQL de l'image Ubuntu |
 
 Fonctionnement de `tests/run.php` :
 
@@ -1055,6 +1102,22 @@ feat: ajoute le formulaire de contact
 ---
 
 ## 16. Limites connues
+
+### Points forts (à préserver)
+
+| Point fort | Où le voir |
+|---|---|
+| **Aucune dépendance** : PHP natif, pas de Composer ni de `npm`, installation en copiant le dossier | [§ 1](#1-stack-et-technologies), [ADR 0001](docs/adr/0001-php-natif-sans-framework.md) |
+| **Requêtes SQL toutes préparées** (PDO, `EMULATE_PREPARES = false`) | `src/Database.php`, `src/Models/` |
+| **Échappement systématique** des données affichées avec `e()` | `src/helpers.php`, `views/` |
+| **Comptes non énumérables** : mêmes réponses que l'e-mail existe ou non | [ADR 0003](docs/adr/0003-anti-enumeration-des-comptes.md), `src/Controllers/AuthController.php` |
+| **Codes de vérification hachés**, à durée limitée et à nombre d'essais limité | `src/Models/VerificationCode.php` |
+| **Jeton CSRF, en-têtes de sécurité, Argon2id, limitation des tentatives de connexion** | [§ 14](#14-sécurité) |
+| **Pas de survente** : stock vérifié puis location insérée dans une transaction (`SELECT … FOR UPDATE`) | `src/Models/Rental.php` |
+| **Fonctionne sans JavaScript** : les formulaires ont un vrai `action` et un repli serveur | [§ 12](#12-vues-et-templates), [§ 13.3](#133-appjs-toutes-les-pages) |
+| **Schéma versionné** par migrations réversibles et données de démo séparées | [§ 8.1](#81-migrations) |
+| **Tests automatisés** (couverture mesurée, seuil 60 %) et intégration continue | [§ 15.1](#151-tests-et-lint) |
+| **Décisions documentées** (ADR) et limites assumées listées ci-dessous | `docs/adr/` |
 
 ### Limites restantes
 
