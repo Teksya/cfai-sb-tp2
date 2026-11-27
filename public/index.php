@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Auth;
 use App\Logger;
+use App\Models\Setting;
 use App\Router;
 
 require __DIR__ . '/../src/bootstrap.php';
@@ -51,6 +53,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_string($csrf) || !hash_equals(csrfToken(), $csrf)) {
         json(['error' => 'Votre session a expiré. Rechargez la page puis réessayez.'], 403);
     }
+}
+
+// Pendant la maintenance, seule la connexion reste ouverte : un administrateur doit pouvoir entrer pour la couper.
+$path = rtrim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/', strlen(BASE_PATH)), '/') ?: '/';
+$maintenanceOpenPaths = ['/login', '/verify', '/api/auth/login', '/api/auth/verify', '/api/auth/resend', '/api/auth/logout'];
+
+if (Setting::get('maintenance') === '1' && !in_array($path, $maintenanceOpenPaths, true) && !Auth::isAdmin()) {
+    if (str_starts_with($path, '/api/')) {
+        json(['error' => 'Le site est en maintenance. Réessayez dans quelques instants.'], 503);
+    }
+
+    http_response_code(503);
+    view('errors/maintenance', ['title' => 'Maintenance', 'message' => Setting::get('maintenance_message') ?? '']);
+    exit;
 }
 
 $router = new Router();

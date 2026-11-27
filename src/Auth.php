@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Models\User;
+
 final class Auth
 {
     public static function login(array $user): void
@@ -36,5 +38,22 @@ final class Auth
     public static function requireUser(): array
     {
         return self::user() ?? json(['error' => 'Connexion requise.'], 401);
+    }
+
+    // Le rôle est relu en base et non en session : un compte rétrogradé perd l'accès tout de suite.
+    public static function isAdmin(): bool
+    {
+        return self::check() && (User::find((int) self::id())['role'] ?? null) === 'admin';
+    }
+
+    public static function requireAdmin(): array
+    {
+        $user = self::requireUser();
+
+        if (!self::isAdmin()) {
+            json(['error' => 'Accès réservé aux administrateurs.'], 403);
+        }
+
+        return $user;
     }
 }

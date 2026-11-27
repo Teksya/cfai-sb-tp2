@@ -31,7 +31,14 @@ Un client choisit un serveur dans le catalogue, crée son compte, puis loue le s
 - **Profil** : modifier son nom et son mot de passe.
 - **Locations** : détail avec adresse de connexion à copier, barre de progression de la période, prix mensuel × durée, et résiliation.
 - **Espace client** : locations actives, total dépensé, prochaine échéance.
-- **E-mails** via Mailjet : code, bienvenue, confirmation de location, résiliation.
+- **E-mails** par SMTP (réglé dans le panel) ou, à défaut, Mailjet : code, bienvenue, confirmation de location, résiliation.
+- **Panel admin** (`/admin`, comptes au rôle `admin`) avec quatre modules :
+  - **Utilisateurs** : liste des comptes, passage admin / utilisateur, suppression d'un compte sans location ;
+  - **Mot de passe** : définir un nouveau mot de passe pour un utilisateur ;
+  - **E-mails** : configuration du serveur SMTP (le mot de passe n'est jamais réaffiché) et e-mail de test ;
+  - **Maintenance** : fermer le site aux visiteurs avec un message ; connexion et administrateurs restent ouverts.
+  
+  Chaque action est inscrite dans le journal d'audit.
 - **Thème sombre et clair** : suit le réglage du système, bascule dans l'en-tête, choix mémorisé dans le navigateur.
 - **Animations de l'accueil** :
   - la console s'écrit ligne par ligne ;
@@ -59,7 +66,8 @@ Trois maisons représentent trois serveurs. La fête passe de l'une à l'autre t
 
 ### 🔍 Jusqu'où va le projet
 
-- Pas d'interface d'administration : le stock se modifie dans phpMyAdmin (colonne `servers.stock`).
+- Le panel ne gère pas encore le catalogue : le stock se modifie dans phpMyAdmin (colonne `servers.stock`).
+- Le premier administrateur se crée dans phpMyAdmin : `UPDATE users SET role = 'admin' WHERE email = '…';`.
 - On ne peut pas encore changer d'adresse e-mail.
 - La résiliation est immédiate et sans remboursement, puisque le paiement est simulé.
 

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Controllers\AdminController;
 use App\Controllers\PageController;
 
 $router->get('/', [PageController::class, 'home']);
@@ -18,3 +19,8 @@ $router->get('/profile', [PageController::class, 'profile']);
 $router->get('/legal', [PageController::class, 'legalNotice']);
 $router->get('/terms', [PageController::class, 'terms']);
 $router->get('/privacy', [PageController::class, 'privacy']);
+$router->get('/admin', [AdminController::class, 'dashboard']);
+$router->get('/admin/users', [AdminController::class, 'users']);
+$router->get('/admin/password', [AdminController::class, 'password']);
+$router->get('/admin/emails', [AdminController::class, 'emails']);
+$router->get('/admin/maintenance', [AdminController::class, 'maintenance']);

@@ -1,6 +1,9 @@
 <?php
 
 use App\Auth;
+use App\Models\Setting;
+
+$isAdmin = Auth::isAdmin();
 ?>
 <!doctype html>
 <html lang="fr">
@@ -34,6 +37,9 @@ use App\Auth;
                     <span class="icon text-xl dark:hidden">dark_mode</span>
                 </button>
                 <?php if (Auth::check()): ?>
+                    <?php if ($isAdmin): ?>
+                        <a href="<?= e(url('/admin')) ?>" class="btn btn-ghost"><span class="icon text-lg">admin_panel_settings</span>Admin</a>
+                    <?php endif; ?>
                     <a href="<?= e(url('/rentals')) ?>" class="btn btn-ghost">Mon espace</a>
                     <form action="<?= e(url('/api/auth/logout')) ?>" method="post">
                         <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
@@ -45,6 +51,12 @@ use App\Auth;
                 <?php endif; ?>
             </div>
         </nav>
+        <?php if ($isAdmin && Setting::get('maintenance') === '1'): ?>
+            <p class="border-t border-warn/30 bg-warn/10 px-4 py-2 text-center text-sm text-warn">
+                Mode maintenance actif : les visiteurs voient la page de maintenance.
+                <a href="<?= e(url('/admin/maintenance')) ?>" class="link">Gérer</a>
+            </p>
+        <?php endif; ?>
     </header>
 
     <main class="mx-auto w-full max-w-6xl flex-1 border-x border-line">

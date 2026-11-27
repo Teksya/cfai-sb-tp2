@@ -42,6 +42,7 @@ function createUser(array $overrides = []): array
     $id = User::create($overrides['name'] ?? 'Testeur', $overrides['email'] ?? 'testeur' . random_int(1, PHP_INT_MAX) . '@example.test', $passwordHash);
     User::markVerified($id);
     User::setTwoFactor($id, $overrides['two_factor_enabled'] ?? false);
+    User::setRole($id, $overrides['role'] ?? 'user');
 
     return User::find($id);
 }
